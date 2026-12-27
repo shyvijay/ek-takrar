@@ -2,13 +2,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Shop, TILE } from './Art.jsx';
 import { supabase } from '../lib/supabase.js';
-import { WARDS, COLLECTORS, CHECKED, OFFICES } from '../lib/directory.js';
+import { WARDS, COLLECTORS, CHECKED, searchOffices } from '../lib/directory.js';
 import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, pickBody, pickOffice, portalFor, reminder, route, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft';
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
 const fresh = () => ({ step: 0, type: '', form: emptyForm(), live: false, testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null });
 const out = { target: '_blank', rel: 'noopener noreferrer' };
+
+function OfficePicker({ value, onPick }) {
+  const [q, setQ] = useState('');
+  if (value) return <div className="picked"><span className="soft">कार्यालय</span><b>{value === 'other' ? 'यादीत नाही' : value}</b><button className="link" onClick={() => { setQ(''); onPick(''); }}>बदला</button></div>;
+  const found = searchOffices(q);
+  return <div className="picker"><label>कार्यालय<input id="office" type="search" autoComplete="off" placeholder="शोधा: महसूल, RTO, तहसील" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+    <div className="opts" role="group" aria-label="कार्यालयांची यादी">{found.map(([g, l]) => <div key={g}><p>{g}</p>{l.map((o) => <button key={o.name} onClick={() => onPick(o.name)}>{o.name.replace(', मंत्रालय', '')}</button>)}</div>)}{!found.length && <p>या नावाचं कार्यालय यादीत नाही.</p>}</div>
+    <button className="link" onClick={() => onPick('other')}>यादीत नाही, नाव लिहायचं आहे</button></div>;
+}
 
 export default function Portal() {
   const [s, setS] = useState(fresh);
@@ -95,7 +104,7 @@ export default function Portal() {
     () => null,
     () => <><div className={`kind t-${type}`}>{TILE[type]}<div><b>{f.place || TYPES[type].name}</b><span>{f.issue || TYPES[type].desc}</span></div></div>{h2('काय आढळलं?')}<div className="form">
       {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">BMC वॉर्ड</option></select></label>}
-      {type === 'office' && f.body === 'state' && <label>कार्यालय<select id="office" value={f.office} onChange={(e) => up({ form: pickOffice(f, e.target.value), subject: null, body: null })}><option value="">निवडा</option>{OFFICES.map(([g, l]) => <optgroup key={g} label={g}>{l.map((o) => <option key={o.name}>{o.name}</option>)}</optgroup>)}<option value="other">यादीत नाही, नाव लिहायचं आहे</option></select></label>}
+      {type === 'office' && f.body === 'state' && <OfficePicker value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
       {typed && <label>{TYPES[type].place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>}
       {usesWard(type, f) ? <label>वॉर्ड{sel('ward', WARDS.map((w) => [w[0], `${w[0]}: ${w[2]}`]), 'निवडा')}</label> : typed && <label>जिल्हा{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
       {type === 'school' && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}

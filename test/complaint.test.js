@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody } from '../lib/complaint.js';
-import { WARDS, OFFICES } from '../lib/directory.js';
+import { WARDS, OFFICES, searchOffices } from '../lib/directory.js';
 const f = (o) => ({ ...emptyForm(), place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
 test('योग्य विभागाकडे जाते', () => {
@@ -32,3 +32,10 @@ test('यादीतलं कार्यालय नाव, जिल्ह�
   assert.ok(OFFICES.flatMap((x) => x[1]).every((x) => !x.email || (isEmail(x.email) && x.source?.url)));
 });
 test('तपासणी', () => { assert.equal(validate('shop', f({}))[0], 'ward'); assert.equal(validate('shop', f({ ward: 'A', date: '2099-01-01' }))[0], 'date'); assert.equal(validate('shop', f({ ward: 'A' }), new Date(2026, 11, 27)), null); });
+
+test('विभाग यादी: नावं वेगळी, शोध मराठी आणि इंग्रजीत', () => {
+  const all = OFFICES.flatMap((x) => x[1]);
+  assert.equal(new Set(all.map((o) => o.name)).size, all.length); assert.ok(all.every((o) => o.name.length <= 60 && o.district)); console.log('offices', all.length, 'with email', all.filter((o) => o.email).length);
+  const hit = (q) => searchOffices(q).flatMap((x) => x[1]).map((o) => o.name);
+  assert.deepEqual(hit('महसूल'), ['महसूल विभाग, मंत्रालय']); assert.deepEqual(hit('Revenue'), ['महसूल विभाग, मंत्रालय']); assert.equal(hit('आरटीओ').length, 4); assert.equal(hit('xyz').length, 0);
+});
