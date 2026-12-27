@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ICON, LIST, PLUS, Shop, TILE } from './Art.jsx';
 import Scene from './Scene.jsx';
 import Camera from './Camera.jsx';
+import Rti from './Rti.jsx';
+import { RTI_DAYS, rtiAllowed } from '../lib/rti.js';
 import { stamp, toFile } from '../lib/photo.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
@@ -16,6 +18,9 @@ const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-p
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
 const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null, photo: null, sign: false, full: false });
+const SITE = 'https://ek-takrar.vercel.app';
+/** नाव किंवा ठिकाण कधीही जात नाही, फक्त विषय */
+const shareUrl = (kind) => `https://wa.me/?text=${encodeURIComponent(`${kind ? `मी ‘${kind}’ या विषयावर तक्रार पाठवली. तुमच्या भागात अडचण असेल तर तुम्हीही करा.` : 'खड्डा, कचरा, वीज, पाणी की इंग्रजी पाटी? विषय निवडा, तक्रार मेल तयार मिळतो.'}\n\nएक तक्रार: ${SITE}`)}`;
 const out = { target: '_blank', rel: 'noopener noreferrer' };
 
 function OfficePicker({ value, region, onPick }) {
@@ -62,6 +67,7 @@ export default function Portal() {
   const [mine, setMine] = useState([]); // खात्यातल्या नोंदी
   const [locals, setLocals] = useState([]); // लॉगिन न करता पाठवलेल्या, फक्त या ब्राउझरमध्ये
   const [dev, setDev] = useState({});
+  const [rti, setRti] = useState(null); // ज्या तक्रारीचा RTI अर्ज उघडला आहे तिचा id
   const [cam, setCam] = useState(false), [pic, setPic] = useState(''); // pic: माहिती छापलेला फोटो
   const cases = [...mine, ...locals].sort((a, b) => new Date(b.sent_at) - new Date(a.sent_at));
   const [error, setError] = useState(''), [marked, setMarked] = useState(false); // marked: चूक रकान्यापाशीच दाखवली
@@ -129,7 +135,8 @@ export default function Portal() {
   const viaShare = !!pic && dev.share && dev.phone && !dev.ios; // Android: फोटो, विषय आणि मजकूर एकत्र जातात; फक्त पत्ता पेस्ट करावा लागतो
   const toId = live ? 'manualTo' : 'testTo';
 
-  const copyText = (c) => navigator.clipboard.writeText(`${c.subject}\n\n${c.body}`).then(() => setNote('मजकूर कॉपी झाला.'), () => setNote('कॉपी झालं नाही. मजकूर निवडून कॉपी करा.'));
+  const copyText = (c) => copy(`${c.subject}\n\n${c.body}`);
+  const copy = (text) => navigator.clipboard.writeText(text).then(() => setNote('मजकूर कॉपी झाला.'), () => setNote('कॉपी झालं नाही. मजकूर निवडून कॉपी करा.'));
   const setPend = (fn) => setPending((l) => { const n = fn(l); try { localStorage.setItem(PENDING, JSON.stringify(n)); } catch {} return n; });
   const keepLocal = (fn) => setLocals((l) => { const n = fn(l); try { localStorage.setItem(LOCAL, JSON.stringify(n)); } catch {} return n; });
   const settled = (ids) => setPend((l) => l.filter((x) => !ids.includes(x)));
@@ -174,17 +181,18 @@ export default function Portal() {
     if (s.step === 3 && ids.includes(s.id)) up({ opened: false, id: null });
     return true;
   }
-  const show = (t) => { setNote(''); setError(''); setTab(t); if (s.step === 4) { moved.current = false; setS(fresh()); } scrollTo(0, 0); };
+  const openRti = (id) => { setNote(''); setRti(id); scrollTo(0, 0); };
+  const show = (t) => { setRti(null); setNote(''); setError(''); setTab(t); if (s.step === 4) { moved.current = false; setS(fresh()); } scrollTo(0, 0); };
 
   /** मुख्य पान. भरलेला फॉर्म तोच विषय पुन्हा निवडल्यास परत मिळतो; पाठवून झालेली तक्रार मात्र संपते. */
-  function goHome() { setNote(''); setError(''); setTab('new'); if (s.step === 4 || s.opened) setS(fresh()); else setS((o) => ({ ...o, step: 0 })); moved.current = false; scrollTo(0, 0); }
-  const goBack = () => (cam ? setCam(false) : tab === 'mine' || s.step === 1 || s.step === 4 || s.opened ? goHome() : go(s.step - 1));
+  function goHome() { setRti(null); setNote(''); setError(''); setTab('new'); if (s.step === 4 || s.opened) setS(fresh()); else setS((o) => ({ ...o, step: 0 })); moved.current = false; scrollTo(0, 0); }
+  const goBack = () => (cam ? setCam(false) : rti ? openRti(null) : tab === 'mine' || s.step === 1 || s.step === 4 || s.opened ? goHome() : go(s.step - 1));
   const err = error && <p className={marked ? 'err sr' : 'err'} role="alert">{error}</p>;
   const signIn = dev.inApp ? <p className="soft">इथे Google लॉगिन चालत नाही. वरच्या ⋯ मधून हे पान {dev.ios ? 'Safari' : 'Chrome'} मध्ये उघडा.</p> : <button type="button" className="btn alt" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button>;
   const h2 = (t) => <h2 tabIndex={-1} ref={head}>{t}</h2>;
   const back = (n) => <button className="link" onClick={() => go(n)}>मागे</button>;
   const sel = (id, list, first) => <select id={id} value={f[id]} onChange={set(id)}>{first && <option value="">{first}</option>}{list.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>;
-  const calendar = (c, cls) => <a className={cls} href={calendarUrl(c, 'https://ek-takrar.vercel.app')} {...out}>{REMIND_DAYS.toLocaleString('mr-IN')} दिवसांनी आठवण ठेवा</a>;
+  const calendar = (c, cls) => <a className={cls} href={calendarUrl(c, SITE)} {...out}>{REMIND_DAYS.toLocaleString('mr-IN')} दिवसांनी आठवण ठेवा</a>;
   const portal = (c) => portalFor(c) && <a className="link" href={portalFor(c).url} onClick={() => copyText(c)} {...out}>मजकूर कॉपी करून {portalFor(c).name} उघडा</a>;
   const reference = (c) => <form onSubmit={(e) => { e.preventDefault(); patch(c, { reference_no: new FormData(e.currentTarget).get('ref').trim() }, 'क्रमांक जतन झाला.'); }}>
     <label>तक्रार क्रमांक, मिळाला असल्यास<span className="ref"><input name="ref" id={`ref-${c.id}`} maxLength={60} defaultValue={c.reference_no} /><button className="btn alt">जतन करा</button></span></label></form>;
@@ -197,7 +205,8 @@ export default function Portal() {
   const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
   const sorted = [...cases.filter(isHot), ...cases.filter((c) => !isHot(c))];
   const typed = type !== 'office' || f.office === 'other'; // नाव हाताने लिहायचं की यादीतून आलं
-  const current = cases.find((c) => c.id === s.id);
+  const current = cases.find((c) => c.id === s.id), asked = tab === 'mine' && cases.find((c) => c.id === rti);
+  const share = (kind) => <a className="btn alt" href={shareUrl(kind)} {...out}>WhatsApp वर मित्राला पाठवा</a>;
 
   const view = [
     () => null,
@@ -249,7 +258,8 @@ export default function Portal() {
     () => <><div className="won"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#1f5a49" /><path d="m20 37 11 11 22-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>{h2('तक्रार पाठवली!')}<p>पहिलं पाऊल तुम्ही उचललं. आता पाठपुरावा करूया.</p></div>{current && <div className="form">
       <div><p>उत्तर आलं का ते विसरू नये, म्हणून Google Calendar मध्ये आठवण ठेवा.</p><div className="acts" style={{ marginTop: 12 }}>{calendar(current, 'btn')}</div></div>
       {portalFor(current) && <div><p>तक्रार क्रमांक हवा असेल तर सरकारी पोर्टलवरही नोंदवा.</p>{testNote(current)}{portal(current)}</div>}
-      {reference(current)}{current.local && <p className="soft">ही नोंद फक्त या ब्राउझरमध्ये आहे.</p>}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button></div>}</>,
+      {reference(current)}{current.local && <p className="soft">ही नोंद फक्त या ब्राउझरमध्ये आहे.</p>}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button>
+      <div className="opt"><b>एकाची तक्रार, अनेकांचा आवाज</b><p>मेसेजमध्ये फक्त विषय जातो. तुमचं नाव आणि ठिकाण जात नाही.</p>{share(describe(current).kind)}</div></div>}</>,
   ];
 
   const home = tab === 'new' && s.step === 0, tabs = home || tab === 'mine', wide = home ? 'wrap wide' : 'wrap';
@@ -272,11 +282,13 @@ export default function Portal() {
       <h2 className="sub">मराठी भाषेबद्दल</h2>
       <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>ईमेलवरून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
-      <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p></main>}
+      <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p>
+      <div>{share()}</div></main>}
     {home && <section className="finale"><Scene /><div className="wrap wide"><Shop /></div></section>}
     {!home && <main className={wide}>
-      <button className="back" onClick={goBack}><span aria-hidden="true">←</span> {tab === 'mine' || s.step === 4 || s.opened ? 'मुख्य पान' : 'मागे'}</button>
+      <button className="back" onClick={goBack}><span aria-hidden="true">←</span> {asked ? 'माझ्या तक्रारी' : tab === 'mine' || s.step === 4 || s.opened ? 'मुख्य पान' : 'मागे'}</button>
       {tab === 'new' ? <>{<div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>
+        : asked ? <Rti key={asked.id} c={asked} defaultName={asked.name || user?.user_metadata?.full_name || ''} copy={copy} note={note} />
         : <><h1>माझ्या तक्रारी</h1>
           {!cases.length ? <p className="soft">{supabase && !user ? 'या ब्राउझरमध्ये अजून एकही तक्रार नाही.' : 'अजून एकही तक्रार नाही.'}</p>
             : <div className="mine">
@@ -286,8 +298,8 @@ export default function Portal() {
               {asks && <div className="ask"><b>हा मेल पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => remove([c.id])}>नाही, नोंद काढा</button></div></div>}
               {!asks && <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? 'var(--ok)' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>}
               <p className="soft">{asks ? 'नोंदवली' : 'पाठवली'}: {fmt(c.sent_at)}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
-              <div className="acts">{!done && !asks && <a className={days(c) >= REMIND_DAYS ? 'btn' : 'btn alt'} href={mailHref({ to: c.recipient, cc: c.cc, ...reminder(c, c.name || user?.user_metadata?.full_name) })} {...tab_}>आठवण मेल</a>}<button className={asks ? 'link' : 'btn alt'} onClick={() => patch(c, { status: done ? 'sent' : 'resolved' }, 'जतन झालं.')}>{done ? 'पुन्हा सुरू करा' : 'निकाली निघाली'}</button></div>
-              <details><summary>अधिक</summary><div className="form">{!done && <div className="acts">{calendar(c, 'link')}{portal(c)}</div>}{testNote(c)}{reference(c)}<button className="link" onClick={() => remove([c.id])}>नोंद काढा</button></div></details>
+              <div className="acts">{!done && !asks && <a className={days(c) >= REMIND_DAYS ? 'btn' : 'btn alt'} href={mailHref({ to: c.recipient, cc: c.cc, ...reminder(c, c.name || user?.user_metadata?.full_name) })} {...tab_}>आठवण मेल</a>}<button className={asks ? 'link' : 'btn alt'} onClick={() => patch(c, { status: done ? 'sent' : 'resolved' }, 'जतन झालं.')}>{done ? 'पुन्हा सुरू करा' : 'निकाली निघाली'}</button>{!done && !asks && days(c) >= RTI_DAYS && rtiAllowed(c) && <button className="btn alt" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>
+              <details><summary>अधिक</summary><div className="form">{!done && <div className="acts">{calendar(c, 'link')}{portal(c)}{!asks && days(c) < RTI_DAYS && rtiAllowed(c) && <button className="link" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>}{testNote(c)}{reference(c)}<button className="link" onClick={() => remove([c.id])}>नोंद काढा</button></div></details>
             </article>; })}</div>}
           {supabase && !user && <div className="opt"><b>आधी लॉगिन करून तक्रार पाठवली होती?</b><p>लॉगिन केल्यावर ती इथे दिसेल.{locals.length > 0 && ' इथल्या नोंदी मात्र फक्त या ब्राउझरमध्ये आहेत.'}</p>{signIn}{err}</div>}
           {(user || cases.length > 1) && <p className="soft">{user && <>{user.email} · <button className="link soft" onClick={() => supabase.auth.signOut()}>लॉगआउट</button></>}{cases.length > 1 && <>{user && ' · '}<button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}

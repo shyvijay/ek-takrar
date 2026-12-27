@@ -5,6 +5,7 @@ import { WARDS, OFFICES } from '../lib/directory.js';
 import { CITIES, DISTRICTS, REGIONS, officesFor, searchOffices } from '../lib/state.js';
 import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
 import { clock, isFresh, stampLines } from '../lib/photo.js';
+import { rtiAllowed, rtiAsk, rtiForm, rtiOffice, rtiOnline } from '../lib/rti.js';
 import { device } from '../lib/device.js';
 const f = (o) => ({ ...emptyForm(), region: 'मुंबई', place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
@@ -114,4 +115,12 @@ test('फोटोवरच्या ओळी आणि पत्रातल�
   const link = 'नकाशा: https://maps.google.com/?q=19.1,72.8';
   for (const [k, o] of [['shop', { ward: 'K/West' }], ['civic', { topic: 'road', ward: 'K/West' }]]) { assert.ok(letter(k, f({ ...o, map: '19.1,72.8' })).body.includes(link)); assert.ok(!letter(k, f(o)).body.includes('नकाशा')); }
   assert.ok(!letter('shop', f({ ward: 'K/West' })).body.includes('छायाचित्र'));
+});
+
+test('RTI अर्ज: कार्यालय, १५० शब्द, ऑनलाइन की कागदावर', () => {
+  const l = letter('civic', f({ topic: 'garbage', region: 'पुणे', city: 'पुणे', place: 'क '.repeat(45).trim(), issue: TOPICS.garbage.issues[0].name })), c = { ...l, recipient: 'feedback@punecorporation.org', sent_at: '2026-11-20T10:00:00Z', reference_no: 'क/१२३' };
+  assert.equal(rtiOffice(c), 'आयुक्त, पुणे महानगरपालिका यांचे कार्यालय');
+  assert.ok(rtiAsk(c).split(/\s+/).length <= 150, String(rtiAsk(c).split(/\s+/).length));
+  assert.match(rtiForm(c, { name: 'नमुना' }), /कलम ६\(१\)[\s\S]*नमुना[\s\S]*नाही/);
+  assert.deepEqual([rtiOnline(c), rtiOnline({ recipient: 'ac.a@mcgm.gov.in' }), rtiAllowed({ recipient: 'customercare@tatapower.com' }), rtiAllowed({ recipient: 'helpdesk.mumbaielectricity@adani.com' })], [true, false, false, false]);
 });
