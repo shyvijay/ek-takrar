@@ -30,20 +30,21 @@ export function Shop() {
   </div>;
 }
 
+const K = 'var(--ic)', S = '#ff8a1f', W = 'var(--ic-gap)', B = 'var(--ic-brown)'; // डार्क मोडमध्ये फिकट होतो
 export const TILE = {
-  office: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M8 100h144v10H8z" fill="#161616" /><path d="M24 44h112v56H24z" fill="#fff" /><path d="M14 44 80 8l66 36z" fill="#ff8a1f" /><path d="M36 54h12v46H36zM60 54h12v46H60zM88 54h12v46H88zM112 54h12v46h-12z" fill="#161616" /><circle cx="80" cy="31" r="6" fill="#fff1dc" /></svg>,
-  shop: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M8 100h144v10H8z" fill="#161616" /><path d="M24 40h112v60H24z" fill="#fff1dc" /><path d="M34 66h50v26H34z" fill="#fff" /><path d="M96 66h28v34H96z" fill="#161616" /><path d="M34 6h92v20H34z" fill="#fff" /><path d="M46 13h68v6H46z" fill="#161616" />{[0, 1, 2, 3, 4, 5].map((n) => <path key={n} d={`M${17 + n * 21} 32h21v16a10.5 9 0 0 1-21 0z`} fill={n % 2 ? '#fff' : '#161616'} />)}</svg>,
+  office: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M8 100h144v10H8z" fill={K} /><path d="M24 44h112v56H24z" fill="#ffd9ad" /><path d="M14 44 80 8l66 36z" fill="#ff8a1f" /><path d="M36 54h12v46H36zM60 54h12v46H60zM88 54h12v46H88zM112 54h12v46h-12z" fill="#161616" /><circle cx="80" cy="31" r="6" fill="#fff1dc" /></svg>,
+  shop: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M8 100h144v10H8z" fill={K} /><path d="M24 40h112v60H24z" fill="#ffd9ad" /><path d="M34 66h50v26H34z" fill="#fff" /><path d="M96 66h28v34H96z" fill="#161616" /><path d="M34 6h92v20H34z" fill={K} /><path d="M46 13h68v6H46z" fill={W} />{[0, 1, 2, 3, 4, 5].map((n) => <path key={n} d={`M${17 + n * 21} 32h21v16a10.5 9 0 0 1-21 0z`} fill={n % 2 ? '#ff8a1f' : K} />)}</svg>,
   school: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M10 6h140v86H10z" fill="#c9772b" /><path d="M18 14h124v70H18z" fill="#161616" /><text x="80" y="63" textAnchor="middle" fontFamily="Khand" fontWeight="700" fontSize="44" fill="#fff">अ आ इ</text><path d="M30 92h100v7H30z" fill="#a9651f" /><path d="M104 87h20v5h-20z" fill="#fff" /></svg>,
 };
 
-const I = (c) => <svg viewBox="0 0 64 64" aria-hidden="true">{c}</svg>, K = '#161616', S = '#ff8a1f', W = '#fff', B = '#5a3420';
+export const PLUS = <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12v40M12 32h40" stroke="currentColor" strokeWidth="7" strokeLinecap="round" /></svg>, LIST = <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 18h5M12 32h5M12 46h5M26 18h26M26 32h26M26 46h26" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg>;
+const I = (c) => <svg viewBox="0 0 64 64" aria-hidden="true">{c}</svg>;
 export const ICON = {
   garbage: I(<><path d="M14 20h36l-4 38H18z" fill={S} /><path d="M10 12h44v7H10zM26 6h12v6H26z" fill={K} /><path d="M24 27h4l1 24h-4zM36 27h4l-1 24h-4z" fill={K} /></>),
   road: I(<><path d="M22 6h20l16 52H6z" fill={K} /><path d="M30.5 10h3l.5 8h-4zM29.5 24h5l.5 9h-6z" fill={W} /><path d="M20 46c3-7 21-8 25-1 2 6-6 9-13 9s-14-2-12-8z" fill={S} /><path d="M25 46c3-4 13-4 16 0 0 3-5 4-9 4s-8-1-7-4z" fill={B} /></>),
   water: I(<><path d="M8 20h28c9 0 14 5 14 13v5H38v-4c0-2-1-3-4-3H8z" fill={K} /><path d="M22 10h4v10h-4zM12 6h24v6H12zM4 16h6v19H4z" fill={K} /><path d="M44 42c4 6 7 9 7 12a7 7 0 0 1-14 0c0-3 3-6 7-12z" fill={S} /></>),
   drain: I(<><circle cx="32" cy="32" r="27" fill={K} /><circle cx="32" cy="32" r="21" fill={S} /><path d="M20 20h24v4H20zM16 28h32v4H16zM16 36h32v4H16zM20 44h24v4H20z" fill={K} /></>),
   power: I(<path d="M38 3 10 37h17l-5 24 32-37H35z" fill={S} stroke={K} strokeWidth="4" strokeLinejoin="round" />),
-  mine: I(<><path d="M12 6h40v52H12z" fill={K} /><path d="M18 12h28v40H18z" fill={W} /><path d="m22 22 3 3 6-6M22 36l3 3 6-6" fill="none" stroke={S} strokeWidth="4" /><path d="M34 21h9v4h-9zM34 35h9v4h-9z" fill={K} /></>),
   ration: I(<><path d="M14 20h36l5 34c0 3-2 5-5 5H14c-3 0-5-2-5-5z" fill={S} /><path d="M18 8c5 5 9-2 14 2 5-4 9 3 14-2l3 12H15z" fill={K} /><path d="M32 30v22M32 38l-7-6M32 38l7-6M32 46l-7-6M32 46l7-6" stroke={W} strokeWidth="4" strokeLinecap="round" fill="none" /></>),
   hawker: I(<><path d="M8 8h48v8H8z" fill={K} /><path d="M8 16h12v6a6 6 0 0 1-12 0zM32 16h12v6a6 6 0 0 1-12 0z" fill={S} /><path d="M20 16h12v6a6 6 0 0 1-12 0zM44 16h12v6a6 6 0 0 1-12 0z" fill={W} /><path d="M12 26h4v14h-4zM48 26h4v14h-4zM8 38h48v12H8z" fill={K} /><circle cx="24" cy="34" r="5" fill={S} /><circle cx="34" cy="34" r="5" fill={B} /><circle cx="18" cy="54" r="6" fill={S} stroke={K} strokeWidth="3" /><circle cx="46" cy="54" r="6" fill={S} stroke={K} strokeWidth="3" /></>),
   tree: I(<><path d="M28 34h8v26h-8z" fill={B} /><circle cx="32" cy="18" r="13" fill={K} /><circle cx="20" cy="30" r="12" fill={K} /><circle cx="44" cy="30" r="12" fill={K} /><path d="M32 46V22M32 36l-9-8M32 32l9-8" stroke={S} strokeWidth="4" strokeLinecap="round" fill="none" /></>),
