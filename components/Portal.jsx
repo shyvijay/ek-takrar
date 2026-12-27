@@ -188,13 +188,14 @@ export default function Portal() {
   return <>
     {test && <p className="testbar">चाचणी मोड: मेल विभागाकडे जाणार नाही. <a href="/?test=0">बंद करा</a></p>}
     <div className="top"><header className="wrap wide"><a className="brand" href="/" aria-label="एक तक्रार, मुख्य पान" onClick={(e) => { e.preventDefault(); goHome(); }}><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 6h44a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H33L19 58V46h-9a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z" fill="#fff" /><path d="M28 13h9l-1.6 16h-5.8z" fill="#c94a06" /><circle cx="32.5" cy="36.5" r="3.8" fill="#c94a06" /></svg>एक तक्रार</a><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
-      {home && <><Scene /><section className="hero wrap wide"><div><h1>खड्डा, कचरा की इंग्रजी पाटी?<br />एक तक्रार करा.</h1><p>विषय निवडा. विभाग आणि पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या Gmail मधून.</p></div><Shop /></section></>}</div>
+      {home && <section className="intro wrap wide"><h1><span>खड्डा, कचरा की इंग्रजी पाटी?</span> <span>एक तक्रार करा.</span></h1><p>विषय निवडा. विभाग आणि पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या Gmail मधून.</p></section>}</div>
     {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
       <div className="topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} onClick={() => start('civic', k)}>{ICON[k]}<b>{t.name}</b></button>)}</div>
       <h2 className="sub">मराठी भाषेबद्दल</h2>
       <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>Gmail मधून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p></main>}
+    {home && <section className="finale"><Scene /><div className="wrap wide"><Shop /></div></section>}
     {!home && <main className="wrap">
       <button className="back" onClick={goBack}><span aria-hidden="true">←</span> {tab === 'mine' || s.step === 4 || s.opened ? 'मुख्य पान' : 'मागे'}</button>
       {tab === 'new' ? <>{<div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>

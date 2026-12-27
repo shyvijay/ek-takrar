@@ -1,13 +1,18 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const WORDS = [['BAKERY', 'बेकरी'], ['MEDICAL', 'औषधालय'], ['SWEETS', 'मिठाई'], ['TAILOR', 'शिंपी'], ['GROCERY', 'किराणा']];
 
 /** टॅप केल्यावर इंग्रजी पाटी मराठीत बदलते. key बदलला की animation पुन्हा चालतं. */
 export function Shop() {
   const [i, setI] = useState(0);
+  const box = useRef(null), [seen, setSeen] = useState(false); // पाटी दिसल्यावरच पहिल्यांदा उलटते
+  useEffect(() => {
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); o.disconnect(); } }, { threshold: 0.6 });
+    o.observe(box.current); return () => o.disconnect();
+  }, []);
   const [en, mr] = WORDS[i % WORDS.length];
-  return <div className="shop">
+  return <div className="shop" ref={box}>
     <svg viewBox="0 0 520 430" aria-hidden="true">
       <path d="M12 404h496v10H12z" fill="#161616" />
       <path d="M40 22h440v382H40z" fill="#fff1dc" /><path d="M444 22h36v382h-36z" fill="#f0d3a8" /><path d="M28 12h464v16H28z" fill="#161616" />
@@ -20,7 +25,7 @@ export function Shop() {
       {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <path key={n} d={`M${28 + n * 58} 158h58v44a29 24 0 0 1-58 0z`} fill={n % 2 ? '#fff' : '#161616'} />)}
       <path d="M28 158h464v10H28z" fill="#000" opacity=".25" />
     </svg>
-    <button className="sign" key={i} onClick={() => setI(i + 1)} aria-label={`पाटी: ${mr}. पुढची पाटी बघा`}><span className="flip"><span className="en" lang="en">{en}</span><span className="mr">{mr}</span></span></button>
+    <button className="sign" key={i} onClick={() => setI(i + 1)} aria-label={`पाटी: ${mr}. पुढची पाटी बघा`}><span className={seen ? 'flip' : 'flip wait'}><span className="en" lang="en">{en}</span><span className="mr">{mr}</span></span></button>
     <p className="hint" aria-hidden="true">पाटीवर टॅप करा</p>
   </div>;
 }
