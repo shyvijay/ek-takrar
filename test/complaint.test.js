@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody, relocate, area, describe } from '../lib/complaint.js';
+import { emptyForm, gmailAppUrl, gmailUrl, mailtoUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody, relocate, area, describe } from '../lib/complaint.js';
 import { WARDS, OFFICES } from '../lib/directory.js';
 import { CITIES, DISTRICTS, REGIONS, officesFor, searchOffices } from '../lib/state.js';
 import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
+import { device } from '../lib/device.js';
 const f = (o) => ({ ...emptyForm(), region: 'मुंबई', place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
 test('योग्य विभागाकडे जाते', () => {
@@ -80,4 +81,17 @@ test('नोंदीवरून कार्डचं शीर्षक', () 
   assert.equal(describe({ type: 'office', subject: 'BEST बसबाबत तक्रार: बस वेळेवर येत नाही, x' }).topic, 'bus');
   assert.equal(describe({ type: 'office', subject: 'पाण्याबाबत तक्रार: जलवाहिनी फुटली, गळती, x' }).title, 'जलवाहिनी फुटली, गळती');
   assert.equal(describe({ type: 'school', subject: '[चाचणी] मराठी भाषेबाबत तक्रार: xyz, मुंबई शहर' }).kind, 'शाळा'); assert.equal(describe({ type: 'shop', subject: 'काहीही' }).kind, 'दुकानाची पाटी');
+});
+
+test('फोनवरची मेल लिंक सगळं भरते', () => {
+  const m = { to: 'a@b.in', cc: 'c@d.in', subject: 'पाणी & वीज', body: 'ओळ १\nओळ २' }, u = new URL(mailtoUrl(m));
+  assert.equal(u.pathname, 'a@b.in');
+  assert.deepEqual([u.searchParams.get('cc'), u.searchParams.get('subject'), u.searchParams.get('body')], ['c@d.in', 'पाणी & वीज', 'ओळ १\r\nओळ २']);
+  assert.ok(!mailtoUrl({ ...m, cc: '' }).includes('cc='));
+  assert.match(gmailAppUrl(m), /^googlegmail:\/\/\/co\?to=a%40b\.in&cc=/);
+});
+test('फोन आणि Instagram ब्राउझर ओळखतो', () => {
+  assert.deepEqual(device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0'), { ios: true, phone: true, inApp: true });
+  assert.deepEqual(device('Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140 Mobile Safari/537.36'), { ios: false, phone: true, inApp: false });
+  assert.deepEqual(device('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140'), { ios: false, phone: false, inApp: false });
 });

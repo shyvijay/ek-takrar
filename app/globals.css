@@ -123,3 +123,12 @@ main h2{font-size:34px;font-weight:700}
 .mine.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.mine .item,.mine .item.hot,.mine .item.full{grid-column:1/-1}.s-all,.s-new{grid-column:1/-1;min-height:92px}.stat{min-height:104px}.item{padding:16px}}
 .mine .bar i{min-width:14px}
 @media(min-width:761px){.tiles.bento .t-office{grid-row:1}.tiles.bento .t-school{grid-row:2}.mine .hot:has(.ask){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.hot>.ask{grid-column:2;grid-row:1/5;align-content:center}}
+
+/* फोनसाठी */
+.field{display:grid;gap:8px}.field>b{font-weight:600}
+.opt{display:grid;gap:10px;justify-items:start;padding:18px 20px;border:1px solid var(--line);border-radius:10px}.opt b{font-weight:600}
+.send{display:flex;flex-direction:column;gap:22px}.help{font-size:15px}.help .link{min-height:0;display:inline}.help a,.help .link{padding-block:8px;color:inherit}
+@media(max-width:760px){.stick{position:sticky;bottom:0;z-index:2}.acts.stick{margin-inline:-20px;padding:12px 20px max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ask.stick{bottom:10px;box-shadow:0 0 0 10px var(--bg)}
+.mine.bento{grid-template-columns:repeat(3,minmax(0,1fr))}.s-all{grid-column:span 1}.stat{min-height:0;gap:4px;padding:10px 14px;border-radius:12px;font-size:15px}.stat b{font-size:28px}.s-new{min-height:60px;align-items:center;padding:8px 18px;border-radius:12px}.s-new b{font-size:26px}.s-new span{align-self:center;font-size:36px}}
+@media(max-width:350px){.topics.bento button{gap:8px;padding:10px}.topics.bento svg,.topics.bento .b-road svg,.topics.bento .b-power svg,.topics.bento .b-noise svg,.topics.bento .b-mine svg{width:38px}.topics.bento b{font-size:21px}}
+.back[href]{text-decoration:none}

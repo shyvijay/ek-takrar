@@ -1,0 +1,1 @@
+export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 6h44a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H33L19 58V46h-9a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z" fill="#fff" /><path d="M28 13h9l-1.6 16h-5.8z" fill="#c94a06" /><circle cx="32.5" cy="36.5" r="3.8" fill="#c94a06" /></svg>;
