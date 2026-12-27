@@ -123,7 +123,7 @@ export default function Portal() {
         {f.office === 'other' && <label>कार्यालयाचा ईमेल<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
         <label>तपशील<span className="soft">व्यक्तींची नावं टाळा.</span><textarea id="details" rows={3} maxLength={280} value={f.details} onChange={set('details')} /></label>
         <label className="ck"><input type="checkbox" checked={!!f.photo} onChange={(e) => up({ form: { ...f, photo: e.target.checked ? 'yes' : '' }, body: null })} /><span>फोटो आहे. तो मी Gmail मध्ये जोडेन.</span></label></div></details>
-      {type === 'civic' && f.issue && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>तातडीचं किंवा धोकादायक असेल तर आधी फोन करा: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
+      {type === 'civic' && f.issue && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
       {err}<div className="acts"><button className="btn" onClick={() => { const e = validate(type, f); e ? fail(e[1], e[0]) : go(2); }}>पुढे</button>{back(0)}</div></div></>,
     () => <>{h2('तक्रार कोणाच्या नावाने?')}<div className="form">
       {supabase ? <><p>आम्ही फक्त तुमचं नाव आणि ईमेल घेतो. तुमचा Gmail वाचत नाही.</p>{err}<div className="acts"><button className="btn" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button>{back(1)}</div></>
