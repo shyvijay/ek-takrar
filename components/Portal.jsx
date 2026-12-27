@@ -2,24 +2,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Shop, TILE, ICON } from './Art.jsx';
 import Scene from './Scene.jsx';
-import { SUPPLIERS, TOPICS, supplierFor } from '../lib/topics.js';
+import { SUPPLIERS, TOPICS, suppliersIn } from '../lib/topics.js';
+import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { supabase } from '../lib/supabase.js';
-import { WARDS, COLLECTORS, CHECKED, searchOffices } from '../lib/directory.js';
-import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, meta, pickBody, pickOffice, portalFor, reminder, route, usesWard, validate } from '../lib/complaint.js';
+import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
+import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
 
-const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending';
+const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region';
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
 const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null });
 const out = { target: '_blank', rel: 'noopener noreferrer' };
 
-function OfficePicker({ value, onPick }) {
+function OfficePicker({ value, region, onPick }) {
   const [q, setQ] = useState('');
   if (value) return <div className="picked"><span className="soft">कार्यालय</span><b>{value === 'other' ? 'यादीत नाही' : value}</b><button className="link" onClick={() => { setQ(''); onPick(''); }}>बदला</button></div>;
-  const found = searchOffices(q);
-  return <div className="picker"><label>कार्यालय<input id="office" type="search" autoComplete="off" placeholder="शोधा: महसूल, RTO, तहसील" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+  const found = searchOffices(q, region);
+  return <div className="picker"><label>कार्यालय<input id="office" type="search" autoComplete="off" placeholder={region === MUMBAI ? 'शोधा: महसूल, RTO, तहसील' : 'शोधा: महसूल, पोलीस, जिल्हा परिषद'} value={q} onChange={(e) => setQ(e.target.value)} /></label>
     <div className="opts" role="group" aria-label="कार्यालयांची यादी">{found.map(([g, l]) => <div key={g}><p>{g}</p>{l.map((o) => <button key={o.name} onClick={() => onPick(o.name)}>{o.name.replace(', मंत्रालय', '')}</button>)}</div>)}{!found.length && <p>या नावाचं कार्यालय यादीत नाही.</p>}</div>
     <button className="link" onClick={() => onPick('other')}>यादीत नाही, नाव लिहायचं आहे</button></div>;
 }
+
+const savedRegion = () => { try { const r = localStorage.getItem(REGION); return REGIONS.includes(r) ? r : ''; } catch { return ''; } };
 
 export default function Portal() {
   const [s, setS] = useState(fresh);
@@ -67,9 +70,10 @@ export default function Portal() {
   }
 
   const live = !test;
-  const r = type && route(type, f), auto = type && letter(type, f);
+  const move = (change) => up({ form: relocate(type, f, change), subject: null, body: null });
+  const r = type && f.region && route(type, f), auto = r && letter(type, f);
   const subject = s.subject ?? auto?.subject, body = s.body ?? auto?.body;
-  const to = !type ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
+  const to = !r ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
   const mail = { to, cc: live && r ? r.cc : '', subject: live ? subject : `[चाचणी] ${subject}`, body };
   const toId = live ? 'manualTo' : 'testTo';
 
@@ -117,7 +121,7 @@ export default function Portal() {
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
-  const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, form: type === k && f.topic === topic ? f : { ...emptyForm(), topic, date: k === 'civic' ? new Intl.DateTimeFormat('en-CA').format(new Date()) : f.date, name: f.name } });
+  const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: k === 'civic' ? new Intl.DateTimeFormat('en-CA').format(new Date()) : f.date, name: f.name } });
   const typed = type !== 'office' || f.office === 'other'; // नाव हाताने लिहायचं की यादीतून आलं
   const current = cases.find((c) => c.id === s.id);
 
@@ -125,13 +129,19 @@ export default function Portal() {
     () => null,
     () => <><div className={`kind t-${type}`}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form">
       {type === 'civic' && <div className="chips" id="issue" tabIndex={-1} role="group" aria-label="काय झालं?">{m.issues.map((x) => <button key={x.name} aria-pressed={f.issue === x.name} onClick={() => up({ form: { ...f, issue: x.name }, subject: null, body: null })}>{x.name}</button>)}</div>}
-      {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">BMC वॉर्ड</option></select></label>}
-      {type === 'office' && f.body === 'state' && <OfficePicker value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
-      {typed && type !== 'civic' && placeBox}
-      {usesWard(type, f) ? <label>वॉर्ड<select id="ward" value={f.ward} onChange={(e) => up({ form: { ...f, ward: e.target.value, supplier: f.topic === 'power' ? supplierFor(e.target.value) : '' }, subject: null, body: null })}><option value="">निवडा</option>{WARDS.map((w) => <option key={w[0]} value={w[0]}>{w[0]}: {w[2]}</option>)}</select></label> : typed && type !== 'civic' && <label>जिल्हा{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
-      {f.topic === 'power' && f.ward && <label>वीज कंपनी<span className="soft">वॉर्डवरून निवडली आहे. बिलावर वेगळं नाव असेल तर बदला.</span>{sel('supplier', Object.entries(SUPPLIERS).map(([k, c]) => [k, c.name]))}</label>}
+      <label>जिल्हा<select id="region" value={f.region} onChange={(e) => { try { localStorage.setItem(REGION, e.target.value); } catch {} move({ region: e.target.value }); }}><option value="">निवडा</option>{REGIONS.map((x) => <option key={x} value={x}>{x === MUMBAI ? 'मुंबई (शहर आणि उपनगर)' : x}</option>)}</select></label>
+      {f.region && <>
+      {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">{f.region === MUMBAI ? 'BMC वॉर्ड' : 'महापालिका, नगरपरिषद किंवा ग्रामपंचायत'}</option></select></label>}
+      {type === 'office' && f.body === 'state' && <OfficePicker key={f.region} region={f.region} value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
+      {typed && type !== 'civic' && !usesBody(type, f) && placeBox}
+      {usesBody(type, f) && <label>शहर किंवा गाव<select id="city" value={f.city} onChange={(e) => move({ city: e.target.value, town: '' })}><option value="">निवडा</option>{CITIES.filter((c) => c.district === f.region).map((c) => <option key={c.name} value={c.name}>{c.name} महानगरपालिका</option>)}<option value={COUNCIL}>नगरपरिषद किंवा नगरपंचायत</option><option value={VILLAGE}>ग्रामपंचायत (गाव)</option></select></label>}
+      {usesBody(type, f) && isTown(f) && <label>{f.city === VILLAGE ? 'गावाचं नाव' : 'शहराचं नाव'}<input id="town" maxLength={30} value={f.town} onChange={(e) => move({ town: e.target.value })} /></label>}
+      {f.topic === 'bus' && f.region === MUMBAI && <label>बस कोणाची?{sel('busOp', [['best', 'BEST'], ['st', 'एसटी']])}</label>}
+      {f.topic === 'bus' && f.region !== MUMBAI && <p className="soft">सध्या फक्त एसटी बसच्या तक्रारी जातात.</p>}
+      {usesWard(type, f) ? <label>वॉर्ड<select id="ward" value={f.ward} onChange={(e) => move({ ward: e.target.value })}><option value="">निवडा</option>{WARDS.map((w) => <option key={w[0]} value={w[0]}>{w[0]}: {w[2]}</option>)}</select></label> : typed && type !== 'civic' && f.region === MUMBAI && <label>भाग{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
+      {f.topic === 'power' && f.supplier && suppliersIn(f).length > 1 && <label>वीज कंपनी<span className="soft">भागावरून निवडली आहे. बिलावर वेगळं नाव असेल तर बदला.</span>{sel('supplier', suppliersIn(f).map((k) => [k, SUPPLIERS[k].name]))}</label>}
       {type === 'civic' && placeBox}
-      {type === 'school' && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
+      {type === 'school' && f.region === MUMBAI && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
       <label>तारीख<input id="date" type="date" value={f.date} onChange={set('date')} /></label>
       {type !== 'civic' && <label>काय आढळलं?{sel('issue', m.issues.map((x) => [x, x]), 'निवडा')}</label>}
       <details open={!!(f.address || f.details || f.photo) || undefined}><summary>अधिक माहिती (ऐच्छिक)</summary><div className="form">
@@ -139,7 +149,8 @@ export default function Portal() {
         {f.office === 'other' && <label>कार्यालयाचा ईमेल<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
         <label>तपशील<span className="soft">व्यक्तींची नावं टाळा.</span><textarea id="details" rows={3} maxLength={280} value={f.details} onChange={set('details')} /></label>
         <label className="ck"><input type="checkbox" checked={!!f.photo} onChange={(e) => up({ form: { ...f, photo: e.target.checked ? 'yes' : '' }, body: null })} /><span>फोटो आहे. तो मी Gmail मध्ये जोडेन.</span></label></div></details>
-      {type === 'civic' && f.issue && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
+      </>}
+      {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: '2026-01-01' }) && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
       {err}<div className="acts"><button className="btn" onClick={() => { const e = validate(type, f); e ? fail(e[1], e[0]) : go(2); }}>पुढे</button>{back(0)}</div></div></>,
     () => <>{h2('तक्रार कोणाच्या नावाने?')}<div className="form">
       {supabase ? <><p>आम्ही फक्त तुमचं नाव आणि ईमेल घेतो. तुमचा Gmail वाचत नाही.</p>{err}<div className="acts"><button className="btn" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button>{back(1)}</div></>
@@ -186,6 +197,6 @@ export default function Portal() {
           {user && <p className="soft">{user.email} · <button className="link soft" onClick={() => supabase.auth.signOut()}>लॉगआउट</button>{cases.length > 1 && <> · <button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
       <p className="soft" role="status">{note}</p>
     </main>}
-    <footer className={home ? 'wrap wide' : 'wrap'}>हे सरकारी पोर्टल नाही. सध्या फक्त मुंबईसाठी.{!supabase && ' नमुना मोड: माहिती साठवली जात नाही.'} सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
+    <footer className={home ? 'wrap wide' : 'wrap'}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी.{!supabase && ' नमुना मोड: माहिती साठवली जात नाही.'} सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
   </>;
 }

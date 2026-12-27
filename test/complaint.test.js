@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody } from '../lib/complaint.js';
-import { WARDS, OFFICES, searchOffices } from '../lib/directory.js';
+import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody, relocate, area } from '../lib/complaint.js';
+import { WARDS, OFFICES } from '../lib/directory.js';
+import { CITIES, DISTRICTS, REGIONS, officesFor, searchOffices } from '../lib/state.js';
 import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
-const f = (o) => ({ ...emptyForm(), place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
+const f = (o) => ({ ...emptyForm(), region: 'मुंबई', place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
 test('योग्य विभागाकडे जाते', () => {
   assert.deepEqual([route('shop', f({ ward: 'K/West' })).to, route('shop', f({ ward: 'K/West' })).cc], ['ci.se@mcgm.gov.in', 'ac.kw@mcgm.gov.in']);
@@ -50,4 +51,26 @@ test('विषय निवडला की विभाग आणि मजक
   const m = 'बिल किंवा सूचना मराठीत नाही'; assert.match(letter('civic', c('power', m, { supplier: 'msedcl' })).body, /अधिनियम/); assert.doesNotMatch(letter('civic', c('power', m, { supplier: 'adani' })).body, /अधिनियम/);
   assert.equal(validate('civic', f({ topic: 'bus' }), new Date(2026, 11, 27)), null); assert.equal(portalFor({ subject: '[चाचणी] विजेबाबत तक्रार: x', area: 'A वॉर्ड' }), null);
   for (const [k, t] of Object.entries(TOPICS)) for (const x of t.issues) { assert.ok(isEmail(route('civic', c(k, x.name, { supplier: 'best' })).to)); const l = letter('civic', c(k, x.name, { supplier: 'best' })); assert.ok(l.body.includes(x.text) && l.body.includes(x.ask) && !/undefined|\((काय|ठिकाण|वॉर्ड|वीज)/.test(l.body + l.subject), k + x.name); assert.ok(l.subject.length < 280); }
+});
+
+test('महाराष्ट्र: यादी पूर्ण आणि ईमेल योग्य', () => {
+  assert.equal(REGIONS.length, 35); assert.equal(CITIES.length, 28);
+  for (const c of CITIES) { assert.ok(DISTRICTS[c.district], c.name); assert.ok(isEmail(c.email) && c.source?.url, c.name); }
+  for (const [d, x] of Object.entries(DISTRICTS)) { assert.ok([x.collector, x.zp, x.sp].every(isEmail), d); for (const o of officesFor(d).flatMap((g) => g[1])) assert.ok(!o.email || (isEmail(o.email) && o.source?.url), o.name); }
+});
+test('महाराष्ट्र: योग्य विभाग', () => {
+  const g = (region, topic, o) => { const t = TOPICS[topic]; return relocate('civic', f({ region, topic, issue: t.issues[0].name }), o ?? {}); };
+  const to = (x) => route('civic', x).to;
+  assert.equal(to(g('पुणे', 'garbage', { city: 'पुणे' })), 'feedback@punecorporation.org'); assert.equal(route('civic', g('पुणे', 'garbage', { city: 'पुणे' })).cc, 'collector.pune@maharashtra.gov.in');
+  const v = g('सातारा', 'water', { city: 'village', town: 'वडगाव' }); assert.equal(to(v), 'ceozp.satara@maharashtra.gov.in'); assert.match(letter('civic', v).body, /ग्रामपंचायतीला/); assert.equal(area('civic', v), 'वडगाव, सातारा');
+  assert.equal(to(g('पुणे', 'road', { city: 'council', town: 'बारामती' })), 'collector.pune@maharashtra.gov.in');
+  assert.deepEqual([['पुणे', 'पिंपरी-चिंचवड'], ['पुणे', 'पुणे'], ['ठाणे', 'नवी मुंबई'], ['पालघर', 'वसई-विरार'], ['लातूर', 'लातूर']].map(([d, c]) => to(g(d, 'noise', { city: c }))), ['cp.pcpc-mh@gov.in', 'cp.pune@mahapolice.gov.in', 'cp.navimumbai@mahapolice.gov.in', 'cp.mb-vv@mahapolice.gov.in', 'sp.latur@mahapolice.gov.in']);
+  assert.equal(to(g('नागपूर', 'power', { city: 'नागपूर' })), 'customercare@mahadiscom.in'); assert.equal(to(g('ठाणे', 'power', { city: 'भिवंडी-निजामपूर' })), '');
+  assert.equal(to(g('बीड', 'bus')), 'gmtraffic@msrtc.gov.in'); assert.equal(to(g('मुंबई', 'bus')), 'transport@bestundertaking.com'); assert.equal(to(g('धाराशिव', 'ration')), 'collector.dharashiv@maharashtra.gov.in');
+  assert.equal(validate('civic', g('पुणे', 'garbage'))[0], 'city'); assert.equal(validate('civic', g('पुणे', 'garbage', { city: 'village' }))[0], 'town'); assert.equal(validate('civic', f({ region: '', topic: 'bus' }))[0], 'region');
+  assert.equal(route('school', f({ region: 'नाशिक' })).to, 'ceozp.nashik@maharashtra.gov.in'); assert.equal(route('shop', f({ region: 'नाशिक' })).to, 'collector.nashik@maharashtra.gov.in'); assert.match(letter('shop', f({ region: 'नाशिक' })).body, /36A[\s\S]*संबंधित विभागाला/);
+  const l = relocate('office', pickBody(f({ region: 'नागपूर' }), 'local'), { city: 'नागपूर' }); assert.equal(l.place, 'नागपूर महानगरपालिका'); assert.equal(route('office', l).to, 'mconagpur@gov.in'); assert.match(letter('office', l).body, /२०२२/); assert.equal(validate('office', l, new Date(2026, 11, 27)), null);
+  const o = pickOffice(f({ region: 'नागपूर' }), 'other'); assert.equal(route('office', { ...o, place: 'तहसील' }).to, 'collector.nagpur@maharashtra.gov.in');
+  assert.equal(route('office', pickOffice(f({ region: 'पुणे' }), 'पोलीस अधीक्षक कार्यालय, पुणे')).to, 'sp.pune.r@mahapolice.gov.in');
+  for (const region of REGIONS.slice(1)) for (const [k, t] of Object.entries(TOPICS)) for (const x of t.issues) { const q = relocate('civic', f({ region, topic: k, issue: x.name }), { city: 'village', town: 'नमुना' }); const m = letter('civic', q); assert.ok(isEmail(to(q)) && !/undefined/.test(m.body + m.subject + route('civic', q).label), region + k); assert.ok(area('civic', q).length <= 60); }
 });
