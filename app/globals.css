@@ -88,3 +88,5 @@ main h2{font-size:34px;font-weight:700}
 @media(max-width:760px){.hero h1{font-size:42px}.topics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.topics button{grid-template-columns:52px minmax(0,1fr);align-items:center;justify-items:start;padding:12px 14px}.topics svg{width:52px}.topics b{font-size:23px}}
 .ask{display:grid;gap:12px;padding:18px 20px;border-radius:10px;background:var(--yel);color:#161616}.ask b{font-size:19px}.ask .link{color:#161616}
 .testbar{padding:8px 20px;background:#161616;color:#fff;text-align:center;font-size:15px}
+.brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;text-decoration:none;font:700 26px/1 Khand,Mukta,sans-serif}.brand svg{width:32px;height:32px;flex:none}
+.back{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-block:-14px -12px;padding:0 14px 0 0;border:0;background:none;font-weight:600;cursor:pointer}.back span{font-size:22px;line-height:1}.back:hover{color:var(--redtx)}
