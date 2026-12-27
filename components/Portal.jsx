@@ -193,9 +193,9 @@ export default function Portal() {
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
   const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: day(), name: f.name } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
-  // लक्ष द्यायच्या तक्रारी वर; साध्या कार्डांची संख्या विषम असेल तर शेवटचं पूर्ण रुंद
+  // लक्ष द्यायच्या तक्रारी वर
   const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
-  const sorted = [...cases.filter(isHot), ...cases.filter((c) => !isHot(c))], filler = cases.filter((c) => !isHot(c)).length % 2 ? sorted.at(-1) : null;
+  const sorted = [...cases.filter(isHot), ...cases.filter((c) => !isHot(c))];
   const typed = type !== 'office' || f.office === 'other'; // नाव हाताने लिहायचं की यादीतून आलं
   const current = cases.find((c) => c.id === s.id);
 
@@ -252,7 +252,7 @@ export default function Portal() {
       {reference(current)}{current.local && <p className="soft">ही नोंद फक्त या ब्राउझरमध्ये आहे.</p>}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button></div>}</>,
   ];
 
-  const home = tab === 'new' && s.step === 0, list = tab === 'mine' && cases.length > 0, wide = home || list ? 'wrap wide' : 'wrap';
+  const home = tab === 'new' && s.step === 0, wide = home ? 'wrap wide' : 'wrap';
   // फोनचं back बटण: मुख्य पानाबाहेर असताना इतिहासात एकच जास्तीची नोंद ठेवतो. back दाबलं की ती निघते आणि "मागे" बटणासारखंच होतं.
   nav.current = { home, goBack };
   useEffect(() => {
@@ -268,10 +268,9 @@ export default function Portal() {
     <div className="top"><header className="wrap wide"><a className="brand" href="/" aria-label="एक तक्रार, मुख्य पान" onClick={(e) => { e.preventDefault(); goHome(); }}><Logo />एक तक्रार</a><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
       {home && <section className="intro wrap wide"><h1><span>खड्डा, कचरा की इंग्रजी पाटी?</span> <span>एक तक्रार करा.</span></h1><p>विषय निवडा. विभाग आणि पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या ईमेलवरून. लॉगिनची गरज नाही.</p></section>}</div>
     {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
-      <div className="bento topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} className={`b-${k}`} onClick={() => start('civic', k)}>{ICON[k]}<span><b>{t.name}</b>{t.hint && <small>{t.hint}</small>}</span></button>)}
-        <button className="b-mine" onClick={() => show('mine')}>{ICON.mine}<span><b>माझ्या तक्रारी</b><small>{open.length ? `${mr(open.length)} चालू` : 'पाठपुरावा आणि आठवण'}</small></span></button></div>
+      <div className="topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} onClick={() => start('civic', k)}>{ICON[k]}<span><b>{t.name}</b>{t.hint && <small>{t.hint}</small>}</span></button>)}</div>
       <h2 className="sub">मराठी भाषेबद्दल</h2>
-      <div className="bento tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
+      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>ईमेलवरून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p></main>}
     {home && <section className="finale"><Scene /><div className="wrap wide"><Shop /></div></section>}
@@ -280,10 +279,9 @@ export default function Portal() {
       {tab === 'new' ? <>{<div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>
         : <><h1>माझ्या तक्रारी</h1>
           {!cases.length ? <p className="soft">{supabase && !user ? 'या ब्राउझरमध्ये अजून एकही तक्रार नाही.' : 'अजून एकही तक्रार नाही.'}</p>
-            : <div className="bento mine">
-              <div className="stat s-all"><b>{mr(cases.length)}</b>एकूण</div><div className="stat"><b>{mr(open.length)}</b>चालू</div><div className="stat s-done"><b>{mr(cases.length - open.length)}</b>निकाली</div>
-              <button className="s-new" onClick={goHome}><b>नवी तक्रार</b><span aria-hidden="true">+</span></button>
-              {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : c === filler ? ' full' : ''}${done ? ' done' : ''}`} key={c.id}>
+            : <div className="mine">
+              <div className="stats"><span><b>{mr(open.length)}</b>चालू</span><span><b>{mr(cases.length - open.length)}</b>निकाली</span><button className="btn" onClick={goHome}>नवी तक्रार</button></div>
+              {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : ''}${done ? ' done' : ''}`} key={c.id}>
               <div className="what">{ICON[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
               {asks && <div className="ask"><b>हा मेल पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => remove([c.id])}>नाही, नोंद काढा</button></div></div>}
               {!asks && <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? '#1f5a49' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>}

@@ -98,39 +98,21 @@ main h2{font-size:34px;font-weight:700}
 @media(max-width:760px){.intro{padding-block:4px 24px}.intro p{font-size:17px}.home{padding-top:22px}}
 .intro h1 span{display:inline-block}
 
-/* bento */
-.bento{display:grid;gap:14px}.bento button{cursor:pointer}
-.topics.bento{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:150px}
-.topics.bento button{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;padding:18px;border-radius:16px;text-align:left}.topics.bento svg{width:56px;flex:none}
-.topics.bento b,.topics.bento small{display:block}.topics.bento small{font-size:15px;line-height:1.35;margin-top:2px}
-.b-road,.b-power,.b-noise,.b-mine{grid-column:span 2}.topics.bento .b-garbage{grid-area:span 2/span 2;background:var(--red);color:#fff}.topics.bento .b-garbage svg{width:128px}.topics.bento .b-garbage b{font-size:44px}.topics.bento .b-garbage small{font-size:17px}
-.topics.bento .b-road{background:#ffc27a}.topics.bento .b-power{background:var(--grn);color:#fff}.topics.bento .b-mine{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
-.topics.bento .b-road,.topics.bento .b-power,.topics.bento .b-noise,.topics.bento .b-mine{flex-direction:row-reverse;align-items:flex-end}.topics.bento .b-road svg,.topics.bento .b-power svg,.topics.bento .b-noise svg,.topics.bento .b-mine svg{width:76px;align-self:flex-start}
-.tiles.bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(150px,auto)}.tiles.bento button{border-radius:16px}
-.tiles.bento .t-shop{grid-row:1/3;grid-column:1;align-content:space-between}.tiles.bento .t-shop svg{height:210px}.tiles.bento .t-shop b{font-size:40px}.tiles.bento .t-shop b+*,.tiles.bento .t-shop>span{font-size:17px}
-.tiles.bento .t-office,.tiles.bento .t-school{grid-column:2;grid-template-columns:150px minmax(0,1fr);align-items:center}
-.mine.bento{grid-template-columns:repeat(6,minmax(0,1fr))}
-.stat,.s-new{min-height:128px;padding:16px 20px;border-radius:16px;background:var(--yel);color:#161616;display:flex;flex-direction:column;justify-content:space-between;font-size:17px}.stat b{font:800 48px/1 Mukta,sans-serif}.s-all{grid-column:span 2;background:var(--grn);color:#fff}.s-done{background:#d5e6dc}
-.s-new{grid-column:span 2;flex-direction:row;align-items:flex-end;border:0;background:var(--red);color:#fff;text-align:left}.s-new b{font:700 32px/1.1 Khand,Mukta,sans-serif}.s-new span{align-self:flex-start;font-size:52px;line-height:.8}
-.mine .item{grid-column:span 3;align-content:start;margin:0;border-radius:16px}.mine .item.hot{grid-column:1/-1;border:2px solid var(--red)}.mine .item.full{grid-column:1/-1}
+/* एकसारखे चौकोन आणि साधी यादी */
+.topics button,.tiles button{border-radius:12px}.topics small{display:none}
+.mine{display:grid;gap:14px}
+.stats{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px}.stats span{display:inline-flex;align-items:baseline;gap:8px}.stats b{font:800 28px/1 Mukta,sans-serif}.stats .btn{margin-left:auto}
+.mine .item{align-content:start;margin:0;border-radius:12px}.mine .item.hot{border:2px solid var(--red)}
 .what{display:flex;gap:16px;align-items:center}.what svg{width:60px;height:60px;flex:none;padding:8px;border-radius:12px;background:var(--yel)}.what span{font-size:15px;color:var(--soft)}.what h2{font-size:28px}.what p{overflow-wrap:anywhere}
-.item.done .what svg{background:#d5e6dc}
-@media(max-width:760px){.bento{gap:10px}.topics.bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(76px,auto)}
-.topics.bento button{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;padding:10px 14px}.topics.bento svg{width:46px}.topics.bento small{display:none}
-.topics.bento .b-garbage{grid-area:span 1/span 2;flex-direction:row-reverse;justify-content:space-between;padding:12px 18px}.topics.bento .b-garbage svg{width:84px}.topics.bento .b-garbage b{font-size:36px}.topics.bento .b-garbage small{display:block;font-size:15px}
-.b-road,.b-power,.b-noise,.b-mine{grid-column:span 1}.topics.bento .b-road,.topics.bento .b-power,.topics.bento .b-noise,.topics.bento .b-mine{flex-direction:row;align-items:center}.topics.bento .b-road svg,.topics.bento .b-power svg,.topics.bento .b-noise svg,.topics.bento .b-mine svg{width:46px;align-self:center}.topics.bento .b-mine b{font-size:20px}
-.tiles.bento{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}.tiles.bento button.t-office,.tiles.bento button.t-school{grid-column:1;grid-row:auto;grid-template-columns:104px minmax(0,1fr)}.tiles.bento .t-shop{grid-row:auto;grid-template-columns:minmax(0,1fr)}.tiles.bento .t-shop svg{width:100%;height:130px}.tiles.bento .t-shop b{font-size:32px}
-.mine.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.mine .item,.mine .item.hot,.mine .item.full{grid-column:1/-1}.s-all,.s-new{grid-column:1/-1;min-height:92px}.stat{min-height:104px}.item{padding:16px}}
-.mine .bar i{min-width:14px}
-@media(min-width:761px){.tiles.bento .t-office{grid-row:1}.tiles.bento .t-school{grid-row:2}.mine .hot:has(.ask){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.hot>.ask{grid-column:2;grid-row:1/5;align-content:center}}
+.item.done .what svg{background:#d5e6dc}.mine .bar i{min-width:14px}
+@media(max-width:760px){.mine .item{padding:16px}.stats{gap:8px 20px}.stats .btn{margin:6px 0 0;width:100%}}
 
 /* फोनसाठी */
 .field{display:grid;gap:8px}.field>b{font-weight:600}
 .opt{display:grid;gap:10px;justify-items:start;padding:18px 20px;border:1px solid var(--line);border-radius:10px}.opt b{font-weight:600}
 .send{display:flex;flex-direction:column;gap:22px}.help{font-size:15px}.help .link{min-height:0;display:inline}.help a,.help .link{padding-block:8px;color:inherit}
-@media(max-width:760px){.stick{position:sticky;bottom:0;z-index:2}.acts.stick{margin-inline:-20px;padding:12px 20px max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ask.stick{bottom:10px;box-shadow:0 0 0 10px var(--bg)}
-.mine.bento{grid-template-columns:repeat(3,minmax(0,1fr))}.s-all{grid-column:span 1}.stat{min-height:0;gap:4px;padding:10px 14px;border-radius:12px;font-size:15px}.stat b{font-size:28px}.s-new{min-height:60px;align-items:center;padding:8px 18px;border-radius:12px}.s-new b{font-size:26px}.s-new span{align-self:center;font-size:36px}}
-@media(max-width:350px){.topics.bento button{gap:8px;padding:10px}.topics.bento svg,.topics.bento .b-road svg,.topics.bento .b-power svg,.topics.bento .b-noise svg,.topics.bento .b-mine svg{width:38px}.topics.bento b{font-size:21px}}
+@media(max-width:760px){.stick{position:sticky;bottom:0;z-index:2}.acts.stick{margin-inline:-20px;padding:12px 20px max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ask.stick{bottom:10px;box-shadow:0 0 0 10px var(--bg)}}
+@media(max-width:350px){.topics button{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px}.topics svg{width:40px}.topics b{font-size:21px}}
 .back[href]{text-decoration:none}
 
 /* कॅमेरा */
