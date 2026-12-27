@@ -36,6 +36,7 @@ export default function Portal() {
   const [test, setTest] = useState(false); // ?test=1: मेल फक्त स्वतःला, या टॅबपुरतं
   const [pending, setPending] = useState([]); // Gmail उघडलं, पण पाठवल्याची खात्री बाकी (या ब्राउझरपुरतं)
   const head = useRef(null), moved = useRef(false), saving = useRef(null);
+  const [pops, setPops] = useState(0), guard = useRef(false), skip = useRef(false), nav = useRef({});
   const f = s.form, type = s.type;
   const up = (p) => { setError(''); setNote(''); setS((o) => ({ ...o, ...p })); };
   const go = (step, p) => { moved.current = true; up({ ...p, step }); };
@@ -174,6 +175,16 @@ export default function Portal() {
   ];
 
   const home = tab === 'new' && s.step === 0;
+  // फोनचं back बटण: मुख्य पानाबाहेर असताना इतिहासात एकच जास्तीची नोंद ठेवतो. back दाबलं की ती निघते आणि "मागे" बटणासारखंच होतं.
+  nav.current = { home, goBack };
+  useEffect(() => {
+    if (!home && !guard.current) { guard.current = true; history.pushState({}, ''); }
+    else if (home && guard.current) { guard.current = false; skip.current = true; history.back(); }
+  }, [home, pops]);
+  useEffect(() => {
+    const onPop = () => { if (skip.current) { skip.current = false; return; } if (nav.current.home) return; guard.current = false; nav.current.goBack(); setPops((n) => n + 1); };
+    addEventListener('popstate', onPop); return () => removeEventListener('popstate', onPop);
+  }, []);
   return <>
     {test && <p className="testbar">चाचणी मोड: मेल विभागाकडे जाणार नाही. <a href="/?test=0">बंद करा</a></p>}
     <div className="top"><header className="wrap wide"><a className="brand" href="/" aria-label="एक तक्रार, मुख्य पान" onClick={(e) => { e.preventDefault(); goHome(); }}><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 6h44a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H33L19 58V46h-9a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z" fill="#fff" /><path d="M28 13h9l-1.6 16h-5.8z" fill="#c94a06" /><circle cx="32.5" cy="36.5" r="3.8" fill="#c94a06" /></svg>एक तक्रार</a><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
