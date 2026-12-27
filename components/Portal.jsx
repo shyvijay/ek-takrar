@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ICON, LIST, PLUS, Shop, TILE } from './Art.jsx';
 import Scene from './Scene.jsx';
 import Camera from './Camera.jsx';
+import Install from './Install.jsx';
 import Rti from './Rti.jsx';
 import ShareCard from './ShareCard.jsx';
 import { RTI_DAYS, rtiAllowed } from '../lib/rti.js';
@@ -95,6 +96,7 @@ export default function Portal() {
       if (q === '1') sessionStorage.setItem(TEST, '1'); else if (q === '0') sessionStorage.removeItem(TEST);
       setTest(sessionStorage.getItem(TEST) === '1'); setPending(JSON.parse(localStorage.getItem(PENDING)) ?? []);
     } catch {}
+    if (location.hash === '#mine') setTab('mine'); // Home Screen आयकॉनचा शॉर्टकट
     try { setLocals(JSON.parse(localStorage.getItem(LOCAL)) ?? []); } catch {}
     let share = false; try { share = navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch {}
     setDev({ ...device(navigator.userAgent, navigator.maxTouchPoints), share });
@@ -293,7 +295,7 @@ export default function Portal() {
       <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>ईमेलवरून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p>
-      <div>{share()}</div></main>}
+      <div className="keep">{share()}<Install dev={dev} hasLocal={locals.length > 0} /></div></main>}
     {home && <section className="finale"><Scene /><div className="wrap wide"><Shop /></div></section>}
     {!home && <main className={wide}>
       <button className="back" onClick={goBack}><span aria-hidden="true">←</span> {asked ? 'माझ्या तक्रारी' : tab === 'mine' || s.step === 4 || s.opened ? 'मुख्य पान' : 'मागे'}</button>

@@ -159,3 +159,5 @@ h1,main h2{font-weight:700}.sr{position:absolute;width:1px;height:1px;overflow:h
 
 .shot{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}.help b{font-size:inherit;font-weight:800}
 .story{justify-items:stretch}.story .shot{width:auto;height:auto;max-width:230px;max-height:none;margin-inline:auto}
+.keep{display:flex;flex-wrap:wrap;gap:12px}.keep .opt{flex:1 0 100%}
+@media(max-width:760px){.keep .btn{flex:1 1 100%}}
