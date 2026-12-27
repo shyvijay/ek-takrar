@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Shop, TILE } from './Art.jsx';
 import { supabase } from '../lib/supabase.js';
-import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
-import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, portalFor, reminder, route, usesWard, validate } from '../lib/complaint.js';
+import { WARDS, COLLECTORS, CHECKED, OFFICES } from '../lib/directory.js';
+import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, pickBody, pickOffice, portalFor, reminder, route, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft';
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
@@ -27,7 +27,7 @@ export default function Portal() {
   const set = (k) => (e) => up({ form: { ...f, [k]: e.target.value }, subject: null, body: null });
 
   useEffect(() => { // लॉगिनसाठी Google कडे जाऊन परत आल्यावर मसुदा पुन्हा भरतो
-    try { const d = JSON.parse(sessionStorage.getItem(DRAFT)); if (d) { setS(d.s); setTab(d.tab); sessionStorage.removeItem(DRAFT); } } catch {}
+    try { const d = JSON.parse(sessionStorage.getItem(DRAFT)); if (d) { setS({ ...d.s, form: { ...emptyForm(), ...d.s.form } }); setTab(d.tab); sessionStorage.removeItem(DRAFT); } } catch {}
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((_e, session) => { setUser(session?.user ?? null); setReady(true); });
     return () => data.subscription.unsubscribe();
@@ -88,20 +88,22 @@ export default function Portal() {
   const reference = (c) => <form onSubmit={(e) => { e.preventDefault(); patch(c, { reference_no: new FormData(e.currentTarget).get('ref').trim() }, 'क्रमांक जतन झाला.'); }}>
     <label>तक्रार क्रमांक, मिळाला असल्यास<span className="ref"><input name="ref" id={`ref-${c.id}`} maxLength={60} defaultValue={c.reference_no} /><button className="btn alt">जतन करा</button></span></label></form>;
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
+  const typed = type !== 'office' || f.office === 'other'; // नाव हाताने लिहायचं की यादीतून आलं
   const current = cases.find((c) => c.id === s.id);
 
   const view = [
     () => null,
     () => <><div className={`kind t-${type}`}>{TILE[type]}<div><b>{f.place || TYPES[type].name}</b><span>{f.issue || TYPES[type].desc}</span></div></div>{h2('काय आढळलं?')}<div className="form">
-      {type === 'office' && <label>कार्यालय कोणाचं?{sel('body', [['state', 'राज्य सरकार'], ['local', 'BMC वॉर्ड']])}</label>}
-      <label>{TYPES[type].place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>
-      {usesWard(type, f) ? <label>वॉर्ड{sel('ward', WARDS.map((w) => [w[0], `${w[0]}: ${w[2]}`]), 'निवडा')}</label> : <label>जिल्हा{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
+      {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">BMC वॉर्ड</option></select></label>}
+      {type === 'office' && f.body === 'state' && <label>कार्यालय<select id="office" value={f.office} onChange={(e) => up({ form: pickOffice(f, e.target.value), subject: null, body: null })}><option value="">निवडा</option>{OFFICES.map(([g, l]) => <optgroup key={g} label={g}>{l.map((o) => <option key={o.name}>{o.name}</option>)}</optgroup>)}<option value="other">यादीत नाही, नाव लिहायचं आहे</option></select></label>}
+      {typed && <label>{TYPES[type].place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>}
+      {usesWard(type, f) ? <label>वॉर्ड{sel('ward', WARDS.map((w) => [w[0], `${w[0]}: ${w[2]}`]), 'निवडा')}</label> : typed && <label>जिल्हा{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
       {type === 'school' && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
       <label>तारीख<input id="date" type="date" value={f.date} onChange={set('date')} /></label>
       <label>काय आढळलं?{sel('issue', TYPES[type].issues.map((x) => [x, x]), 'निवडा')}</label>
-      <details open={!!(f.address || f.details || f.officeEmail || f.photo) || undefined}><summary>अधिक माहिती (ऐच्छिक)</summary><div className="form">
+      <details open={!!(f.address || f.details || f.photo) || undefined}><summary>अधिक माहिती (ऐच्छिक)</summary><div className="form">
         <label>पत्ता<input id="address" maxLength={120} value={f.address} onChange={set('address')} /></label>
-        {type === 'office' && f.body === 'state' && <label>कार्यालयाचा ईमेल<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
+        {f.office === 'other' && <label>कार्यालयाचा ईमेल<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
         <label>तपशील<span className="soft">व्यक्तींची नावं टाळा.</span><textarea id="details" rows={3} maxLength={280} value={f.details} onChange={set('details')} /></label>
         <label className="ck"><input type="checkbox" checked={!!f.photo} onChange={(e) => up({ form: { ...f, photo: e.target.checked ? 'yes' : '' }, body: null })} /><span>फोटो आहे. तो मी Gmail मध्ये जोडेन.</span></label></div></details>
       {err}<div className="acts"><button className="btn" onClick={() => { const e = validate(type, f); e ? fail(e[1], e[0]) : go(2); }}>पुढे</button>{back(0)}</div></div></>,
@@ -109,7 +111,7 @@ export default function Portal() {
       {supabase ? <><p>आम्ही फक्त तुमचं नाव आणि ईमेल घेतो. तुमचा Gmail वाचत नाही.</p>{err}<div className="acts"><button className="btn" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button>{back(1)}</div></>
         : <><label>तुमचं नाव<input id="name" maxLength={60} autoComplete="name" value={f.name} onChange={set('name')} /></label>{err}<div className="acts"><button className="btn" onClick={() => (f.name.trim() ? go(3) : fail('कृपया तुमचं नाव लिहा.', 'name'))}>पुढे</button>{back(1)}</div></>}</div></>,
     () => <>{h2('मेल तयार आहे')}<div className="form">
-      <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{f.officeEmail && !usesWard(type, f) && type === 'office' ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
+      <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
       <label className="ck"><input id="live" type="checkbox" checked={s.live} onChange={(e) => up({ live: e.target.checked, opened: false })} /><span>ही खरी तक्रार आहे. या विभागाला पाठवा.</span></label>
       {!s.live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>}
       <div className="paper"><b>{subject}</b><div>{body}</div></div>
@@ -128,7 +130,7 @@ export default function Portal() {
     <div className="top"><header className="wrap wide"><strong>एक तक्रार</strong><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
       {home && <section className="hero wrap wide"><div><h1>मराठी दिसत नाही? एक तक्रार करा.</h1><p>पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या Gmail मधून.</p></div><Shop /></section>}</div>
     {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
-      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => go(1, { type: k, subject: null, body: null, form: type === k ? f : { ...f, issue: '' } })}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
+      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => go(1, { type: k, subject: null, body: null, form: type === k ? f : { ...emptyForm(), date: f.date, name: f.name } })}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>माहिती भरा</b>योग्य विभाग आणि कायद्याचा उल्लेख आपोआप येतो.</li><li><b>Gmail मधून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांना हे राज्याचे नियम लागू नाहीत.</p></main>}
     {!home && <main className="wrap">
