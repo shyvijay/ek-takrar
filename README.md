@@ -11,7 +11,7 @@ npm test
 `.env.local` नसेल तर ॲप **नमुना मोडमध्ये** चालतं: लॉगिन नाही, माहिती साठवली जात नाही.
 
 ## लॉगिन आणि डेटाबेस जोडणं
-1. **Supabase:** नवीन project बनवा. SQL Editor मध्ये `supabase/migrations/20261227073723_init.sql` चालवा.
+1. **Supabase:** नवीन project बनवा. SQL Editor मध्ये `supabase/migrations` मधल्या फाइल क्रमाने चालवा.
 2. **Google Cloud:** OAuth consent screen भरा, मग "Web application" प्रकारचं OAuth client बनवा. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`
 3. **Supabase > Authentication > Providers > Google:** Client ID आणि Secret तिथेच टाका. ते repo मध्ये किंवा चॅटमध्ये टाकू नका.
 4. **Supabase > Authentication > URL Configuration:** Site URL आणि Redirect URLs मध्ये साइटचा पत्ता आणि `http://localhost:3000` टाका.
@@ -30,4 +30,6 @@ npm test
 - [ ] P/East वॉर्डचा ईमेल फोनवर विचारणे (डायरीत P/North चाच छापला आहे)
 - [ ] खासगी, CBSE आणि माध्यमिक शाळांसाठी योग्य अधिकारी ठरवणे
 - [ ] `app/gopniyata/page.js` मध्ये संपर्क ईमेल भरणे
-- [ ] SMS किंवा WhatsApp आठवण जोडणे (अजून नाही)
+- [ ] MARG ची लिंक भारतातून उघडून तपासणे
+
+आठवण Google Calendar मधून ठेवली जाते. `complaint_contacts` टेबल SMS/WhatsApp साठी राखीव आहे; सध्या ॲप मोबाईल नंबर मागत नाही.

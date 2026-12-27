@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, gmailUrl, letter, normalizeMobile, route, validate, isEmail } from '../lib/complaint.js';
+import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder } from '../lib/complaint.js';
 import { WARDS } from '../lib/directory.js';
 const f = (o) => ({ ...emptyForm(), place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
@@ -18,5 +18,7 @@ test('पत्रात ठिकाण आणि तपशील येतो,
   assert.ok(gmailUrl({ to: 'a@b.in', ...l }).length < 14000);
 });
 test('Gmail लिंकमध्ये विशेष चिन्हं सुरक्षित', () => { const u = new URL(gmailUrl({ to: 'a@b.in', subject: 'A&B=1', body: 'x&cc=evil@x.com\nओळ' })); assert.equal(u.searchParams.get('su'), 'A&B=1'); assert.equal(u.searchParams.get('cc'), null); });
-test('मोबाईल', () => { assert.equal(normalizeMobile('९८७६५ ४३२१०'), '+919876543210'); assert.equal(normalizeMobile('+91 98765-43210'), '+919876543210'); assert.equal(normalizeMobile('12345'), null); });
+test('कॅलेंडर १५ दिवसांनी, भारतीय तारखेनुसार', () => { const u = new URL(calendarUrl({ place: 'अ&ब', sent_at: '2026-12-27T20:00:00Z' }, 'https://x.in')); assert.equal(u.searchParams.get('dates'), '20270112T100000/20270112T101500'); assert.match(u.searchParams.get('text'), /अ&ब/); });
+test('योग्य पोर्टल', () => { assert.equal(portalFor({ area: 'K/West वॉर्ड, मुंबई' }).name, 'MyBMC MARG'); assert.equal(portalFor({ area: 'मुंबई शहर' }).name, 'आपले सरकार'); });
+test('आठवणीत तक्रार क्रमांक', () => { const c = { subject: 's', place: 'p', area: 'a', sent_at: '2026-12-27T00:00:00Z', reference_no: 'T-9' }; assert.match(reminder(c, 'न').body, /T-9/); assert.doesNotMatch(reminder({ ...c, reference_no: '' }, 'न').body, /क्रमांक/); });
 test('तपासणी', () => { assert.equal(validate('shop', f({}))[0], 'ward'); assert.equal(validate('shop', f({ ward: 'A', date: '2099-01-01' }))[0], 'date'); assert.equal(validate('shop', f({ ward: 'A' }), new Date(2026, 11, 27)), null); });
