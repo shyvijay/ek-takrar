@@ -1,5 +1,5 @@
 import { Logo } from '../../components/Brand.jsx';
-export const metadata = { title: 'गोपनीयता · एक तक्रार' };
+export const metadata = { title: 'गोपनीयता', alternates: { canonical: '/gopniyata' } };
 export default function Privacy() {
   return <><div className="top"><header className="wrap wide"><a className="brand" href="/" aria-label="एक तक्रार, मुख्य पान"><Logo />एक तक्रार</a></header></div><main className="wrap">
     <a className="back" href="/"><span aria-hidden="true">←</span> मुख्य पान</a>
