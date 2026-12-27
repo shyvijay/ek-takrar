@@ -11,7 +11,7 @@ import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
-import { supabase } from '../lib/supabase.js';
+import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
 import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
 import { REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
 
@@ -62,7 +62,7 @@ const unmark = () => document.querySelectorAll('[data-err]').forEach((x) => dele
 
 export default function Portal() {
   const [s, setS] = useState(fresh);
-  const [ready, setReady] = useState(!supabase);
+  const [ready, setReady] = useState(!hasDb);
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('new');
   const [mine, setMine] = useState([]); // खात्यातल्या नोंदी
@@ -98,9 +98,10 @@ export default function Portal() {
     try { setLocals(JSON.parse(localStorage.getItem(LOCAL)) ?? []); } catch {}
     let share = false; try { share = navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch {}
     setDev({ ...device(navigator.userAgent, navigator.maxTouchPoints), share });
-    if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => { setUser(session?.user ?? null); setReady(true); });
-    return () => data.subscription.unsubscribe();
+    if (!hasDb || !mayBeSignedIn()) return setReady(true);
+    let off, gone = false;
+    db().then((s) => { if (gone) return; const { data } = s.auth.onAuthStateChange((_e, session) => { setUser(session?.user ?? null); setReady(true); }); off = () => data.subscription.unsubscribe(); }, () => setReady(true));
+    return () => { gone = true; off?.(); };
   }, []);
   useEffect(() => { if (user) load(); else setMine([]); }, [user?.id]);
   useEffect(() => { // लॉगिन झालं की नाव आपोआप भरतो
@@ -109,12 +110,12 @@ export default function Portal() {
   useEffect(() => { if (moved.current) { head.current?.focus({ preventScroll: true }); scrollTo(0, 0); } }, [s.step]);
 
   async function load() {
-    const { data, error: e } = await supabase.from('complaints').select('*').order('sent_at', { ascending: false });
+    const { data, error: e } = await (await db()).from('complaints').select('*').order('sent_at', { ascending: false });
     if (e) setNote('तक्रारी आणता आल्या नाहीत. पान पुन्हा उघडून बघा.'); else setMine(data);
   }
   async function login() {
     try { sessionStorage.setItem(DRAFT, JSON.stringify({ s, tab })); } catch {}
-    const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+    const { error: e } = await (await db()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
     if (e) fail('लॉगिन सुरू झालं नाही. पुन्हा प्रयत्न करा.');
   }
 
@@ -150,7 +151,7 @@ export default function Portal() {
       const row = { type: type === 'civic' ? 'office' : type, place: f.place.trim(), area: area(type, f), recipient: to, cc: mail.cc, subject: mail.subject, body, is_test: test };
       let saved = { ...row, id: crypto.randomUUID(), status: 'sent', reference_no: '', sent_at: new Date().toISOString(), local: true, name: f.name.trim() };
       if (user) {
-        const { data, error: e } = await supabase.from('complaints').insert(row).select().single();
+        const { data, error: e } = await (await db()).from('complaints').insert(row).select().single();
         if (e) { setError(e.message?.includes('daily_limit') ? 'आजची ५ तक्रारींची मर्यादा पूर्ण झाली आहे. ही तक्रार ‘माझ्या तक्रारी’ मध्ये जतन झाली नाही.' : 'नोंद जतन झाली नाही. मेल पाठवला असेल तर ‘हो, पाठवला’ दाबा, पुन्हा प्रयत्न करू.'); return null; }
         saved = data; setMine((l) => [saved, ...l]);
       } else keepLocal((l) => [saved, ...l]);
@@ -179,12 +180,12 @@ export default function Portal() {
   async function markSent() { setBusy(true); const id = await save(); setBusy(false); if (id) { settled([id]); go(4, { id }); } }
   async function notSent() { setBusy(true); const id = saving.current ? await saving.current : s.id; if (!id || await remove([id])) { up({ opened: false, id: null }); setNote('नोंद काढली. मजकूर बदलून पुन्हा पाठवू शकता.'); } setBusy(false); }
   async function patch(c, change, ok) {
-    if (!c.local && (await supabase.from('complaints').update(change).eq('id', c.id)).error) return setNote('बदल जतन झाला नाही.');
+    if (!c.local && (await (await db()).from('complaints').update(change).eq('id', c.id)).error) return setNote('बदल जतन झाला नाही.');
     (c.local ? keepLocal : setMine)((l) => l.map((x) => (x.id === c.id ? { ...x, ...change } : x))); setNote(ok);
   }
   async function remove(ids) {
     const acc = mine.filter((x) => ids.includes(x.id)).map((x) => x.id), rest = (l) => l.filter((x) => !ids.includes(x.id));
-    if (acc.length && (await supabase.from('complaints').delete().in('id', acc)).error) { setNote('नोंद काढता आली नाही.'); return false; }
+    if (acc.length && (await (await db()).from('complaints').delete().in('id', acc)).error) { setNote('नोंद काढता आली नाही.'); return false; }
     setMine(rest); keepLocal(rest); settled(ids); setNote('नोंद काढली.');
     if (s.step === 3 && ids.includes(s.id)) up({ opened: false, id: null });
     return true;
@@ -248,7 +249,7 @@ export default function Portal() {
         <label>पत्ता<input id="address" maxLength={120} value={f.address} onChange={set('address')} /></label>
         <label>तपशील<span className="soft">व्यक्तींची नावं टाळा.</span><textarea id="details" rows={3} maxLength={280} value={f.details} onChange={set('details')} /></label></div></details>
       <label>तुमचं नाव<span className="soft">पत्राच्या शेवटी येईल.</span><input id="name" maxLength={60} autoComplete="name" value={f.name} onChange={set('name')} /></label>
-      {supabase && !user && <div className="opt"><b>नोंद सगळीकडे दिसायला हवी?</b><p>लॉगिन केलं तर तक्रार दुसऱ्या फोनवरही दिसते. लॉगिन ऐच्छिक आहे. तुमचा Gmail आम्ही वाचत नाही.</p>{signIn}</div>}
+      {hasDb && !user && <div className="opt"><b>नोंद सगळीकडे दिसायला हवी?</b><p>लॉगिन केलं तर तक्रार दुसऱ्या फोनवरही दिसते. लॉगिन ऐच्छिक आहे. तुमचा Gmail आम्ही वाचत नाही.</p>{signIn}</div>}
       {err}<div className="acts stick"><button className="btn">पुढे</button><button type="button" className="link" onClick={() => go(1)}>मागे</button></div></form></>,
     () => <>{h2('मेल तयार आहे')}<div className="form flow">
       <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
@@ -299,7 +300,7 @@ export default function Portal() {
       {tab === 'new' ? <>{<div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>
         : asked ? <Rti key={asked.id} c={asked} defaultName={asked.name || user?.user_metadata?.full_name || ''} copy={copy} note={note} />
         : <><h1>माझ्या तक्रारी</h1>
-          {!cases.length ? <p className="soft">{supabase && !user ? 'या ब्राउझरमध्ये अजून एकही तक्रार नाही.' : 'अजून एकही तक्रार नाही.'}</p>
+          {!cases.length ? <p className="soft">{hasDb && !user ? 'या ब्राउझरमध्ये अजून एकही तक्रार नाही.' : 'अजून एकही तक्रार नाही.'}</p>
             : <div className="mine">
               <div className="stats"><span><b>{mr(open.length)}</b>चालू</span><span><b>{mr(cases.length - open.length)}</b>निकाली</span><button className="btn alt" onClick={goHome}>नवी तक्रार</button></div>
               {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : ''}${done ? ' done' : ''}`} key={c.id}>
@@ -310,8 +311,8 @@ export default function Portal() {
               <div className="acts">{!done && !asks && <a className={days(c) >= REMIND_DAYS ? 'btn' : 'btn alt'} href={mailHref({ to: c.recipient, cc: c.cc, ...reminder(c, c.name || user?.user_metadata?.full_name) })} {...tab_}>आठवण मेल</a>}<button className={asks ? 'link' : 'btn alt'} onClick={() => patch(c, { status: done ? 'sent' : 'resolved' }, 'जतन झालं.')}>{done ? 'पुन्हा सुरू करा' : 'निकाली निघाली'}</button>{!done && !asks && days(c) >= RTI_DAYS && rtiAllowed(c) && <button className="btn alt" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>
               <details><summary>अधिक</summary><div className="form">{!done && <div className="acts">{calendar(c, 'link')}{portal(c)}{!asks && days(c) < RTI_DAYS && rtiAllowed(c) && <button className="link" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>}{testNote(c)}{reference(c)}<button className="link" onClick={() => remove([c.id])}>नोंद काढा</button></div></details>
             </article>; })}</div>}
-          {supabase && !user && <div className="opt"><b>आधी लॉगिन करून तक्रार पाठवली होती?</b><p>लॉगिन केल्यावर ती इथे दिसेल.{locals.length > 0 && ' इथल्या नोंदी मात्र फक्त या ब्राउझरमध्ये आहेत.'}</p>{signIn}{err}</div>}
-          {(user || cases.length > 1) && <p className="soft">{user && <>{user.email} · <button className="link soft" onClick={() => supabase.auth.signOut()}>लॉगआउट</button></>}{cases.length > 1 && <>{user && ' · '}<button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
+          {hasDb && !user && <div className="opt"><b>आधी लॉगिन करून तक्रार पाठवली होती?</b><p>लॉगिन केल्यावर ती इथे दिसेल.{locals.length > 0 && ' इथल्या नोंदी मात्र फक्त या ब्राउझरमध्ये आहेत.'}</p>{signIn}{err}</div>}
+          {(user || cases.length > 1) && <p className="soft">{user && <>{user.email} · <button className="link soft" onClick={() => db().then((s) => s.auth.signOut())}>लॉगआउट</button></>}{cases.length > 1 && <>{user && ' · '}<button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
       <p className="soft" role="status">{tab === 'new' && s.step === 3 && (s.opened || pic) ? '' : note}</p>
     </main>}
     {cam && <Camera title={info.title} where={info.where} onShot={setPhoto} onClose={() => setCam(false)} />}

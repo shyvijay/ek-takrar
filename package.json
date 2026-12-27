@@ -9,8 +9,6 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@fontsource/khand": "^6.0.0",
-    "@fontsource/mukta": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
