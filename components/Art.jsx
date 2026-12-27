@@ -30,3 +30,13 @@ export const TILE = {
   shop: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M8 100h144v10H8z" fill="#161616" /><path d="M24 40h112v60H24z" fill="#fff1dc" /><path d="M34 66h50v26H34z" fill="#fff" /><path d="M96 66h28v34H96z" fill="#161616" /><path d="M34 6h92v20H34z" fill="#fff" /><path d="M46 13h68v6H46z" fill="#161616" />{[0, 1, 2, 3, 4, 5].map((n) => <path key={n} d={`M${17 + n * 21} 32h21v16a10.5 9 0 0 1-21 0z`} fill={n % 2 ? '#fff' : '#161616'} />)}</svg>,
   school: <svg viewBox="0 0 160 110" preserveAspectRatio="xMinYMid" aria-hidden="true"><path d="M10 6h140v86H10z" fill="#c9772b" /><path d="M18 14h124v70H18z" fill="#161616" /><text x="80" y="63" textAnchor="middle" fontFamily="Khand" fontWeight="700" fontSize="44" fill="#fff">अ आ इ</text><path d="M30 92h100v7H30z" fill="#a9651f" /><path d="M104 87h20v5h-20z" fill="#fff" /></svg>,
 };
+
+const I = (c) => <svg viewBox="0 0 64 64" aria-hidden="true">{c}</svg>, K = '#161616', S = '#ff8a1f', W = '#fff', B = '#5a3420';
+export const ICON = {
+  garbage: I(<><path d="M14 20h36l-4 38H18z" fill={S} /><path d="M10 12h44v7H10zM26 6h12v6H26z" fill={K} /><path d="M24 27h4l1 24h-4zM36 27h4l-1 24h-4z" fill={K} /></>),
+  road: I(<><path d="M22 6h20l16 52H6z" fill={K} /><path d="M30.5 10h3l.5 8h-4zM29.5 24h5l.5 9h-6z" fill={W} /><path d="M20 46c3-7 21-8 25-1 2 6-6 9-13 9s-14-2-12-8z" fill={S} /><path d="M25 46c3-4 13-4 16 0 0 3-5 4-9 4s-8-1-7-4z" fill={B} /></>),
+  water: I(<><path d="M8 20h28c9 0 14 5 14 13v5H38v-4c0-2-1-3-4-3H8z" fill={K} /><path d="M22 10h4v10h-4zM12 6h24v6H12zM4 16h6v19H4z" fill={K} /><path d="M44 42c4 6 7 9 7 12a7 7 0 0 1-14 0c0-3 3-6 7-12z" fill={S} /></>),
+  drain: I(<><circle cx="32" cy="32" r="27" fill={K} /><circle cx="32" cy="32" r="21" fill={S} /><path d="M20 20h24v4H20zM16 28h32v4H16zM16 36h32v4H16zM20 44h24v4H20z" fill={K} /></>),
+  power: I(<path d="M38 3 10 37h17l-5 24 32-37H35z" fill={S} stroke={K} strokeWidth="4" strokeLinejoin="round" />),
+  bus: I(<><path d="M8 8h48v44H8z" fill={S} /><path d="M13 20h17v15H13zM34 20h17v15H34zM16 11h32v6H16z" fill={K} /><path d="M13 41h7v5h-7zM44 41h7v5h-7z" fill={W} /><path d="M12 52h10v7H12zM42 52h10v7H42z" fill={K} /></>),
+};

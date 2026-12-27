@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody } from '../lib/complaint.js';
 import { WARDS, OFFICES, searchOffices } from '../lib/directory.js';
+import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
 const f = (o) => ({ ...emptyForm(), place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
 test('योग्य विभागाकडे जाते', () => {
@@ -38,4 +39,15 @@ test('विभाग यादी: नावं वेगळी, शोध म�
   assert.equal(new Set(all.map((o) => o.name)).size, all.length); assert.ok(all.every((o) => o.name.length <= 80 && o.district)); console.log('offices', all.length, 'with email', all.filter((o) => o.email).length);
   const hit = (q) => searchOffices(q).flatMap((x) => x[1]).map((o) => o.name);
   assert.deepEqual(hit('महसूल'), ['महसूल विभाग, मंत्रालय']); assert.deepEqual(hit('Revenue'), ['महसूल विभाग, मंत्रालय']); assert.equal(hit('आरटीओ').length, 4); assert.equal(hit('xyz').length, 0);
+});
+
+test('विषय निवडला की विभाग आणि मजकूर', () => {
+  const c = (topic, issue, o) => f({ topic, issue, ward: 'K/West', ...o });
+  const g = route('civic', c('garbage', 'कचरा उचलत नाहीत')); assert.deepEqual([g.to, g.cc], ['ac.kw@mcgm.gov.in', 'che.swm@mcgm.gov.in']);
+  assert.equal(route('civic', c('drain', 'पावसाचं पाणी साचतं')).cc, 'che.swd@mcgm.gov.in'); assert.equal(route('civic', c('road', 'रस्त्यावरचे दिवे बंद')).cc, '');
+  assert.deepEqual(['A', 'G/North', 'K/West', 'T'].map(supplierFor), ['best', 'best', 'adani', 'msedcl']);
+  assert.equal(route('civic', c('power', 'वीज बंद आहे', { supplier: 'tata' })).to, SUPPLIERS.tata.to); assert.equal(validate('civic', c('power', 'वीज बंद आहे'))[0], 'supplier');
+  const m = 'बिल किंवा सूचना मराठीत नाही'; assert.match(letter('civic', c('power', m, { supplier: 'msedcl' })).body, /अधिनियम/); assert.doesNotMatch(letter('civic', c('power', m, { supplier: 'adani' })).body, /अधिनियम/);
+  assert.equal(validate('civic', f({ topic: 'bus' }), new Date(2026, 11, 27)), null); assert.equal(portalFor({ subject: '[चाचणी] वीज तक्रार: x', area: 'A वॉर्ड' }), null);
+  for (const [k, t] of Object.entries(TOPICS)) for (const x of t.issues) { const l = letter('civic', c(k, x.name, { supplier: 'best' })); assert.ok(l.body.includes(x.text) && l.body.includes(x.ask) && !/undefined|\((काय|ठिकाण|वॉर्ड|वीज)/.test(l.body + l.subject), k + x.name); assert.ok(l.subject.length < 280); }
 });
