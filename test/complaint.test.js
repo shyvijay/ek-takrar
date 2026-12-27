@@ -4,6 +4,7 @@ import { emptyForm, gmailAppUrl, gmailUrl, mailtoUrl, letter, route, validate, i
 import { WARDS, OFFICES } from '../lib/directory.js';
 import { CITIES, DISTRICTS, REGIONS, officesFor, searchOffices } from '../lib/state.js';
 import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
+import { clock, isFresh, stampLines } from '../lib/photo.js';
 import { device } from '../lib/device.js';
 const f = (o) => ({ ...emptyForm(), region: 'मुंबई', place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
@@ -94,4 +95,14 @@ test('फोन आणि Instagram ब्राउझर ओळखतो', () =
   assert.deepEqual(device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0'), { ios: true, phone: true, inApp: true });
   assert.deepEqual(device('Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140 Mobile Safari/537.36'), { ios: false, phone: true, inApp: false });
   assert.deepEqual(device('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140'), { ios: false, phone: false, inApp: false });
+});
+
+test('फोटोवरच्या ओळी आणि पत्रातला नकाशा', () => {
+  const at = new Date(2026, 11, 27, 16, 5).getTime(), base = { title: 'खड्डा', where: 'पैठण', at };
+  assert.equal(stampLines(base).length, 3);
+  assert.deepEqual([at, new Date(2026, 0, 1, 0, 9)].map(clock), ['दुपारी ४:०५', 'रात्री १२:०९']);
+  assert.equal(stampLines({ ...base, gps: { lat: 19.4812345, lng: 75.38, acc: 11.6 } })[3], 'GPS 19.48123, 75.38000 (±12 m)');
+  assert.ok(isFresh(at, at + 60e3) && !isFresh(at, at + 36e5));
+  assert.match(letter('shop', f({ ward: 'K/West', photo: 'yes', map: '19.1,72.8' })).body, /सोबत: छायाचित्र\nनकाशा: https:\/\/maps\.google\.com\/\?q=19\.1,72\.8/);
+  assert.ok(!letter('shop', f({ ward: 'K/West' })).body.includes('छायाचित्र'));
 });
