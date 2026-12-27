@@ -36,6 +36,8 @@ function DateField({ value, onChange }) {
     {other && <input id="date" type="date" aria-label="दुसरा दिवस" max={day()} value={value} onChange={(e) => onChange(e.target.value)} />}{value && <span className="soft">{fmt(localDate(value))}</span>}</div>;
 }
 
+const unmark = () => document.querySelectorAll('[data-err]').forEach((x) => delete x.dataset.err);
+
 export default function Portal() {
   const [s, setS] = useState(fresh);
   const [ready, setReady] = useState(!supabase);
@@ -54,9 +56,13 @@ export default function Portal() {
   const head = useRef(null), moved = useRef(false), saving = useRef(null);
   const [pops, setPops] = useState(0), guard = useRef(false), skip = useRef(false), nav = useRef({});
   const f = s.form, type = s.type;
-  const up = (p) => { setError(''); setNote(''); setS((o) => ({ ...o, ...p })); };
+  const up = (p) => { unmark(); setError(''); setNote(''); setS((o) => ({ ...o, ...p })); };
   const go = (step, p) => { moved.current = true; up({ ...p, step }); };
-  const fail = (msg, id) => { setError(msg); if (id) document.getElementById(id)?.focus(); };
+  // चूक त्या रकान्यापाशीच दिसते; फोनवर तळाशी आलेला संदेश नजरेत येत नाही
+  const fail = (msg, id) => {
+    unmark(); setError(msg); const el = id && document.getElementById(id); if (!el) return;
+    (el.closest('label') ?? el).dataset.err = msg; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' });
+  };
   const set = (k) => (e) => up({ form: { ...f, [k]: e.target.value }, subject: null, body: null });
 
   useEffect(() => { // लॉगिनसाठी Google कडे जाऊन परत आल्यावर मसुदा पुन्हा भरतो
@@ -126,7 +132,7 @@ export default function Portal() {
       return saved.id;
     })().catch(() => { setError('नोंद जतन झाली नाही. इंटरनेट तपासा.'); return null; }).finally(() => { saving.current = null; }));
   }
-  function openMail(e) { if (!isEmail(to)) { e?.preventDefault(); fail('योग्य ईमेल टाका.', toId); return false; } up({ opened: true }); save(); return true; }
+  function openMail(e) { if (!isEmail(to)) { e?.preventDefault(); fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return false; } up({ opened: true }); save(); return true; }
   async function savePic() {
     const file = toFile(pic);
     if (dev.ios && dev.share) { try { await navigator.share({ files: [file] }); setNote('आता मेल उघडा आणि फोटो जोडा.'); } catch (e) { if (e.name !== 'AbortError') setNote('फोटोवर बोट दाबून ठेवा आणि जतन करा.'); } return; }
@@ -134,7 +140,7 @@ export default function Portal() {
     setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
   }
   async function shareMail() {
-    if (!isEmail(to)) return fail('योग्य ईमेल टाका.', toId);
+    if (!isEmail(to)) return fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId);
     navigator.clipboard?.writeText([to, mail.cc].filter(Boolean).join(', ')).catch(() => {}); // share च्या आधी, नाहीतर परवानगी जाते
     try { await navigator.share({ files: [toFile(pic)], title: mail.subject, text: body }); up({ opened: true }); save(); }
     catch (e) { if (e.name !== 'AbortError') setError('शेअर झालं नाही. फोटो जतन करा आणि मेल उघडा.'); }
