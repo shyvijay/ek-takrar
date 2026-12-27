@@ -86,3 +86,5 @@ main h2{font-size:34px;font-weight:700}
 .goes{display:grid;gap:2px;padding:14px 18px;border-radius:10px;background:var(--yel);color:#161616}.goes span{font-size:15px}.goes b{font-weight:600}
 @media(max-width:959px){.hero{grid-template-columns:minmax(0,1fr);justify-content:center;gap:0;min-height:0}.hero>div:first-child{max-width:520px;padding-top:6px}.shop{max-width:240px;justify-self:center;margin-top:150px}}
 @media(max-width:760px){.hero h1{font-size:42px}.topics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.topics button{grid-template-columns:52px minmax(0,1fr);align-items:center;justify-items:start;padding:12px 14px}.topics svg{width:52px}.topics b{font-size:23px}}
+.ask{display:grid;gap:12px;padding:18px 20px;border-radius:10px;background:var(--yel);color:#161616}.ask b{font-size:19px}.ask .link{color:#161616}
+.testbar{padding:8px 20px;background:#161616;color:#fff;text-align:center;font-size:15px}
