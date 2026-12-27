@@ -6,6 +6,7 @@ import { CITIES, DISTRICTS, REGIONS, officesFor, searchOffices } from '../lib/st
 import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
 import { clock, isFresh, stampLines } from '../lib/photo.js';
 import { rtiAllowed, rtiAsk, rtiForm, rtiOffice, rtiOnline } from '../lib/rti.js';
+import { cardCity, iconUrl } from '../lib/card.js';
 import { device } from '../lib/device.js';
 const f = (o) => ({ ...emptyForm(), region: 'मुंबई', place: 'नमुना', date: '2026-12-20', issue: 'x', ...o });
 
@@ -123,4 +124,9 @@ test('RTI अर्ज: कार्यालय, १५० शब्द, ऑन
   assert.ok(rtiAsk(c).split(/\s+/).length <= 150, String(rtiAsk(c).split(/\s+/).length));
   assert.match(rtiForm(c, { name: 'नमुना' }), /कलम ६\(१\)[\s\S]*नमुना[\s\S]*नाही/);
   assert.deepEqual([rtiOnline(c), rtiOnline({ recipient: 'ac.a@mcgm.gov.in' }), rtiAllowed({ recipient: 'customercare@tatapower.com' }), rtiAllowed({ recipient: 'helpdesk.mumbaielectricity@adani.com' })], [true, false, false, false]);
+});
+
+test('शेअर कार्डवर वॉर्ड किंवा गाव येत नाही', () => {
+  assert.deepEqual(['A वॉर्ड, मुंबई', 'पैठण, छत्रपती संभाजीनगर', 'पुणे'].map(cardCity), ['मुंबई', 'छत्रपती संभाजीनगर', 'पुणे']);
+  assert.ok(!decodeURIComponent(iconUrl('<svg viewBox="0 0 1 1"><path fill="var(--ic-gap)"/><path fill="var(--ic)"/></svg>')).includes('var('));
 });

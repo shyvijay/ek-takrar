@@ -148,3 +148,4 @@ h1,main h2{font-weight:700}.sr{position:absolute;width:1px;height:1px;overflow:h
 @media print{body{background:#fff;color:#000}main{display:block;padding:0;max-width:none}main>:not(.sheet){display:none!important}.testbar{display:none}.sheet{padding:0;box-shadow:none;background:#fff;color:#000}.sheet>div{font-size:12.5pt;line-height:1.6}main{min-height:0}.top,.tabs,.finale,footer{display:none!important}}
 
 .shot{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}.help b{font-size:inherit;font-weight:800}
+.story{justify-items:stretch}.story .shot{width:auto;height:auto;max-width:230px;max-height:none;margin-inline:auto}

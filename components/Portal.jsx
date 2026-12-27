@@ -4,6 +4,7 @@ import { ICON, LIST, PLUS, Shop, TILE } from './Art.jsx';
 import Scene from './Scene.jsx';
 import Camera from './Camera.jsx';
 import Rti from './Rti.jsx';
+import ShareCard from './ShareCard.jsx';
 import { RTI_DAYS, rtiAllowed } from '../lib/rti.js';
 import { stamp, toFile, toPng } from '../lib/photo.js';
 import { Logo } from './Brand.jsx';
@@ -267,7 +268,7 @@ export default function Portal() {
       <div><p>उत्तर आलं का ते विसरू नये, म्हणून Google Calendar मध्ये आठवण ठेवा.</p><div className="acts" style={{ marginTop: 12 }}>{calendar(current, 'btn')}</div></div>
       {portalFor(current) && <div><p>तक्रार क्रमांक हवा असेल तर सरकारी पोर्टलवरही नोंदवा.</p>{testNote(current)}{portal(current)}</div>}
       {reference(current)}{current.local && <p className="soft">ही नोंद फक्त या ब्राउझरमध्ये आहे.</p>}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button>
-      <div className="opt"><b>एकाची तक्रार, अनेकांचा आवाज</b><p>मेसेजमध्ये फक्त विषय जातो. तुमचं नाव आणि ठिकाण जात नाही.</p>{share(describe(current).kind)}</div></div>}</>,
+      <ShareCard title={describe(current).title} area={current.area} icon={ICON[describe(current).topic] ?? TILE[current.type]} site="ek-takrar.vercel.app" canShare={dev.share && dev.phone} phone={dev.phone}>{share(describe(current).kind)}</ShareCard></div>}</>,
   ];
 
   const home = tab === 'new' && s.step === 0, tabs = home || tab === 'mine', wide = home ? 'wrap wide' : 'wrap';
