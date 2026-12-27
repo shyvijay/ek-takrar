@@ -6,7 +6,7 @@ import Camera from './Camera.jsx';
 import { stamp, toFile } from '../lib/photo.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
-import { SUPPLIERS, TOPICS, suppliersIn } from '../lib/topics.js';
+import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { supabase } from '../lib/supabase.js';
 import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
@@ -211,7 +211,8 @@ export default function Portal() {
       {usesBody(type, f) && <label>शहर किंवा गाव<select id="city" value={f.city} onChange={(e) => move({ city: e.target.value, town: '' })}><option value="">निवडा</option>{CITIES.filter((c) => c.district === f.region).map((c) => <option key={c.name} value={c.name}>{c.name} महानगरपालिका</option>)}<option value={COUNCIL}>नगरपरिषद किंवा नगरपंचायत</option><option value={VILLAGE}>ग्रामपंचायत (गाव)</option></select></label>}
       {usesBody(type, f) && isTown(f) && <label>{f.city === VILLAGE ? 'गावाचं नाव' : 'शहराचं नाव'}<input id="town" maxLength={30} value={f.town} onChange={(e) => move({ town: e.target.value })} /></label>}
       {f.topic === 'bus' && f.region === MUMBAI && <label>बस कोणाची?{sel('busOp', [['best', 'BEST'], ['st', 'एसटी']])}</label>}
-      {f.topic === 'bus' && f.region !== MUMBAI && <p className="soft">सध्या फक्त एसटी बसच्या तक्रारी जातात.</p>}
+      {f.topic === 'bus' && f.region !== MUMBAI && busesIn(f.region).length > 0 && <label>बस कोणाची?{sel('busOp', [['st', 'एसटी'], ...busesIn(f.region).map((b) => [b.id, `${b.name} (${b.city})`])])}</label>}
+      {f.topic === 'bus' && f.region !== MUMBAI && !busesIn(f.region).length && <p className="soft">या जिल्ह्यात सध्या फक्त एसटी बसच्या तक्रारी जातात.</p>}
       {usesWard(type, f) ? <label>वॉर्ड<select id="ward" value={f.ward} onChange={(e) => move({ ward: e.target.value })}><option value="">निवडा</option>{WARDS.map((w) => <option key={w[0]} value={w[0]}>{w[0]}: {w[2]}</option>)}</select></label> : typed && type !== 'civic' && f.region === MUMBAI && <label>भाग{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
       {f.topic === 'power' && f.supplier && suppliersIn(f).length > 1 && <label>वीज कंपनी<span className="soft">भागावरून निवडली आहे. बिलावर वेगळं नाव असेल तर बदला.</span>{sel('supplier', suppliersIn(f).map((k) => [k, SUPPLIERS[k].name]))}</label>}
       {type === 'civic' && placeBox}

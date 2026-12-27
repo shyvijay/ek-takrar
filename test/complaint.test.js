@@ -14,7 +14,15 @@ test('योग्य विभागाकडे जाते', () => {
   assert.equal(route('office', f({ district: 'मुंबई उपनगर' })).to, 'collector.mumbaisuburb@maharashtra.gov.in');
   assert.equal(route('office', f({ district: 'मुंबई शहर', officeEmail: 'a@b.in' })).cc, 'collector.mumbaicity@maharashtra.gov.in');
 });
-test('न सापडलेला ईमेल रिकामाच राहतो', () => assert.equal(route('school', f({ level: 'secondary' })).to, ''));
+test('न सापडलेल्या ईमेलऐवजी वरचा अधिकृत विभाग', () => {
+  const s = route('school', f({ level: 'secondary' })); assert.ok(s.to.endsWith('.gov.in') && s.source?.url); assert.match(letter('school', f({ level: 'secondary' })).body, /संबंधित शिक्षण निरीक्षकांना आवश्यक ते निर्देश/);
+  const t = { topic: 'power', region: 'ठाणे', city: 'भिवंडी-निजामपूर', supplier: 'torrent', issue: TOPICS.power.issues[0].name }; assert.equal(route('civic', f(t)).to, 'customercare@mahadiscom.in'); assert.match(letter('civic', f(t)).body, /संबंधित टोरंट पॉवर फ्रँचायझीला/);
+});
+test('शहर बस योग्य जिल्ह्यात आणि योग्य पत्त्यावर', () => {
+  const to = (region, busOp) => route('civic', f({ topic: 'bus', region, busOp })).to;
+  assert.deepEqual([to('पुणे', 'pmpml'), to('ठाणे', 'nmmt'), to('ठाणे', 'tmt'), to('ठाणे', 'st'), to('बीड', 'pmpml'), to('पुणे', 'best')], ['complaints@pmpml.org', 'commissioner@nmmc.gov.in', 'mc@thanecity.gov.in', 'gmtraffic@msrtc.gov.in', 'gmtraffic@msrtc.gov.in', 'gmtraffic@msrtc.gov.in']);
+  assert.equal(relocate('civic', f({ topic: 'bus', region: 'पुणे', busOp: 'pmpml' }), { region: 'ठाणे' }).busOp, 'st');
+});
 test('२६ वॉर्ड, सर्व अधिकृत डोमेनवर', () => { assert.equal(WARDS.length, 26); assert.ok(WARDS.every((w) => isEmail(w[1]) && w[1].endsWith('@mcgm.gov.in'))); });
 test('पत्रात ठिकाण आणि तपशील येतो, Gmail मर्यादेत राहतो', () => {
   const l = letter('shop', f({ ward: 'K/West', place: 'क'.repeat(90), address: 'क'.repeat(120), details: 'क'.repeat(280), name: 'क'.repeat(60) }));
@@ -67,7 +75,7 @@ test('महाराष्ट्र: योग्य विभाग', () => {
   const v = g('सातारा', 'water', { city: 'village', town: 'वडगाव' }); assert.equal(to(v), 'ceozp.satara@maharashtra.gov.in'); assert.match(letter('civic', v).body, /ग्रामपंचायतीला/); assert.equal(area('civic', v), 'वडगाव, सातारा');
   assert.equal(to(g('पुणे', 'road', { city: 'council', town: 'बारामती' })), 'collector.pune@maharashtra.gov.in');
   assert.deepEqual([['पुणे', 'पिंपरी-चिंचवड'], ['पुणे', 'पुणे'], ['ठाणे', 'नवी मुंबई'], ['पालघर', 'वसई-विरार'], ['लातूर', 'लातूर']].map(([d, c]) => to(g(d, 'noise', { city: c }))), ['cp.pcpc-mh@gov.in', 'cp.pune@mahapolice.gov.in', 'cp.navimumbai@mahapolice.gov.in', 'cp.mb-vv@mahapolice.gov.in', 'sp.latur@mahapolice.gov.in']);
-  assert.equal(to(g('नागपूर', 'power', { city: 'नागपूर' })), 'customercare@mahadiscom.in'); assert.equal(to(g('ठाणे', 'power', { city: 'भिवंडी-निजामपूर' })), '');
+  assert.equal(to(g('नागपूर', 'power', { city: 'नागपूर' })), 'customercare@mahadiscom.in'); assert.equal(to(g('ठाणे', 'power', { city: 'भिवंडी-निजामपूर' })), 'customercare@mahadiscom.in');
   assert.equal(to(g('बीड', 'bus')), 'gmtraffic@msrtc.gov.in'); assert.equal(to(g('मुंबई', 'bus')), 'transport@bestundertaking.com'); assert.equal(to(g('धाराशिव', 'ration')), 'collector.dharashiv@maharashtra.gov.in');
   assert.equal(validate('civic', g('पुणे', 'garbage'))[0], 'city'); assert.equal(validate('civic', g('पुणे', 'garbage', { city: 'village' }))[0], 'town'); assert.equal(validate('civic', f({ region: '', topic: 'bus' }))[0], 'region');
   assert.equal(route('school', f({ region: 'नाशिक' })).to, 'ceozp.nashik@maharashtra.gov.in'); assert.equal(route('shop', f({ region: 'नाशिक' })).to, 'collector.nashik@maharashtra.gov.in'); assert.match(letter('shop', f({ region: 'नाशिक' })).body, /36A[\s\S]*संबंधित विभागाला/);
