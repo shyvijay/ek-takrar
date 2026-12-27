@@ -146,3 +146,4 @@ figure{margin:0;display:grid;gap:10px}.shot{display:block;width:100%;max-height:
 .tip{flex:1 0 100%;font-size:15px;line-height:1.45}
 [data-err]::after{content:attr(data-err);flex-basis:100%;color:var(--redtx);font-weight:600}
 label[data-err]>:is(input,select,textarea){border:2px solid var(--redtx)}
+.got{color:light-dark(#1f5a49,#9fd3bd);font-weight:600}

@@ -103,6 +103,7 @@ test('फोटोवरच्या ओळी आणि पत्रातल�
   assert.deepEqual([at, new Date(2026, 0, 1, 0, 9)].map(clock), ['दुपारी ४:०५', 'रात्री १२:०९']);
   assert.equal(stampLines({ ...base, gps: { lat: 19.4812345, lng: 75.38, acc: 11.6 } })[3], 'GPS 19.48123, 75.38000 (±12 m)');
   assert.ok(isFresh(at, at + 60e3) && !isFresh(at, at + 36e5));
-  assert.match(letter('shop', f({ ward: 'K/West', photo: 'yes', map: '19.1,72.8' })).body, /सोबत: छायाचित्र\nनकाशा: https:\/\/maps\.google\.com\/\?q=19\.1,72\.8/);
+  const link = 'नकाशा: https://maps.google.com/?q=19.1,72.8';
+  for (const [k, o] of [['shop', { ward: 'K/West' }], ['civic', { topic: 'road', ward: 'K/West' }]]) { assert.ok(letter(k, f({ ...o, map: '19.1,72.8' })).body.includes(link)); assert.ok(!letter(k, f(o)).body.includes('नकाशा')); }
   assert.ok(!letter('shop', f({ ward: 'K/West' })).body.includes('छायाचित्र'));
 });

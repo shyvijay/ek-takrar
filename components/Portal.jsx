@@ -10,7 +10,7 @@ import { SUPPLIERS, TOPICS, suppliersIn } from '../lib/topics.js';
 import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { supabase } from '../lib/supabase.js';
 import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
-import { REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
+import { REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases';
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
@@ -34,6 +34,22 @@ function DateField({ value, onChange }) {
   const quick = [['आज', day()], ['काल', day(1)]], [other, setOther] = useState(!!value && !quick.some(([, d]) => d === value));
   return <div className="field" role="group" aria-label="तारीख"><b>तारीख</b><div className="chips">{quick.map(([t, d]) => <button key={t} aria-pressed={!other && value === d} onClick={() => { setOther(false); onChange(d); }}>{t}</button>)}<button aria-pressed={other} onClick={() => setOther(true)}>दुसरा दिवस</button></div>
     {other && <input id="date" type="date" aria-label="दुसरा दिवस" max={day()} value={value} onChange={(e) => onChange(e.target.value)} />}{value && <span className="soft">{fmt(localDate(value))}</span>}</div>;
+}
+
+const FAR = 1000; // मीटर. याहून ढोबळ लोकेशन विभागाची दिशाभूल करेल
+const mapOf = (g) => (g && g.acc <= FAR ? `${g.lat.toFixed(5)},${g.lng.toFixed(5)}` : '');
+/** तक्रारीचं लोकेशन. मेलमध्ये नकाशाची लिंक जाते; ती पाठवण्याआधी वापरकर्ता बघू किंवा काढू शकतो. */
+function Place({ map, onChange }) {
+  const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  function find() {
+    if (!navigator.geolocation) return setMsg('या ब्राउझरमध्ये लोकेशन मिळत नाही.');
+    setBusy(true); setMsg('');
+    navigator.geolocation.getCurrentPosition(({ coords: c }) => { setBusy(false); const m = mapOf({ lat: c.latitude, lng: c.longitude, acc: c.accuracy }); if (m) onChange(m); else setMsg('लोकेशन फार ढोबळ आहे. फोनच्या Settings मध्ये ब्राउझरसाठी Precise Location चालू करा.'); },
+      (e) => { setBusy(false); setMsg(e.code === 1 ? 'लोकेशनची परवानगी नाही. फोनच्या Settings मध्ये ब्राउझरसाठी Location चालू करा.' : 'लोकेशन मिळालं नाही. पुन्हा प्रयत्न करा.'); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+  return <div className="field" role="group" aria-label="लोकेशन"><b>लोकेशन <span className="soft">(ऐच्छिक)</span></b>
+    {map ? <><p className="got">लोकेशन जोडलं. मेलमध्ये नकाशाची लिंक जाईल.</p><div className="acts"><a className="link" href={mapUrl(map)} {...out}>नकाशावर बघा</a><button className="link" onClick={() => onChange('')}>काढून टाका</button></div></>
+      : <><button className="btn alt snap" id="locate" disabled={busy} onClick={find}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.500s7-6.200 7-11.500a7 7 0 0 0-14 0c0 5.300 7 11.500 7 11.500z" /><circle cx="12" cy="10" r="2.600" /></svg>{busy ? 'शोधत आहे…' : 'माझं लोकेशन जोडा'}</button><span className="soft" role="status">{msg || 'तक्रारीच्या ठिकाणी उभे असाल तरच जोडा.'}</span></>}</div>;
 }
 
 const unmark = () => document.querySelectorAll('[data-err]').forEach((x) => delete x.dataset.err);
@@ -109,7 +125,7 @@ export default function Portal() {
     let gone = false; stamp(s.photo.raw, { ...info, at: s.photo.at, gps: s.photo.gps }).then((u) => { if (!gone) setPic(u); }, () => { if (!gone) setNote('फोटोवर माहिती छापता आली नाही. पुन्हा काढा.'); });
     return () => { gone = true; };
   }, [s.photo, info.title, info.where, info.name]);
-  const setPhoto = (photo) => { setCam(false); up({ photo, form: { ...f, photo: photo ? 'yes' : '', map: photo?.gps ? `${photo.gps.lat.toFixed(5)},${photo.gps.lng.toFixed(5)}` : '' }, body: null }); };
+  const setPhoto = (photo) => { setCam(false); up({ photo, form: { ...f, photo: photo ? 'yes' : '', map: mapOf(photo?.gps) || f.map }, body: null }); };
   const viaShare = !!pic && dev.share && dev.phone && !dev.ios; // Android: फोटो, विषय आणि मजकूर एकत्र जातात; फक्त पत्ता पेस्ट करावा लागतो
   const toId = live ? 'manualTo' : 'testTo';
 
@@ -200,6 +216,7 @@ export default function Portal() {
       {f.topic === 'power' && f.supplier && suppliersIn(f).length > 1 && <label>वीज कंपनी<span className="soft">भागावरून निवडली आहे. बिलावर वेगळं नाव असेल तर बदला.</span>{sel('supplier', suppliersIn(f).map((k) => [k, SUPPLIERS[k].name]))}</label>}
       {type === 'civic' && placeBox}
       {type === 'school' && f.region === MUMBAI && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
+      <Place map={f.map} onChange={(map) => up({ form: { ...f, map }, body: null, photo: map || !s.photo ? s.photo : { ...s.photo, gps: null } })} />
       <DateField key={type + f.topic} value={f.date} onChange={(d) => up({ form: { ...f, date: d }, subject: null, body: null })} />
       {type !== 'civic' && <label>काय आढळलं?{sel('issue', m.issues.map((x) => [x, x]), 'निवडा')}</label>}
       <div className="field" role="group" aria-label="फोटो"><b>फोटो <span className="soft">(ऐच्छिक)</span></b>
