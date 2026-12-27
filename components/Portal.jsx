@@ -5,7 +5,7 @@ import Scene from './Scene.jsx';
 import Camera from './Camera.jsx';
 import Rti from './Rti.jsx';
 import { RTI_DAYS, rtiAllowed } from '../lib/rti.js';
-import { stamp, toFile } from '../lib/photo.js';
+import { stamp, toFile, toPng } from '../lib/photo.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
@@ -131,6 +131,8 @@ export default function Portal() {
     let gone = false; stamp(s.photo.raw, { ...info, at: s.photo.at, gps: s.photo.gps }).then((u) => { if (!gone) setPic(u); }, () => { if (!gone) setNote('फोटोवर माहिती छापता आली नाही. पुन्हा काढा.'); });
     return () => { gone = true; };
   }, [s.photo, info.title, info.where, info.name]);
+  const png = useRef(null); // आधीच तयार ठेवतो; टॅपनंतर उशीर झाला तर iPhone कॉपी करू देत नाही
+  useEffect(() => { png.current = null; if (pic && dev.ios) toPng(pic).then((b) => { png.current = b; }, () => {}); }, [pic, dev.ios]);
   const setPhoto = (photo) => { setCam(false); up({ photo, form: { ...f, photo: photo ? 'yes' : '', map: mapOf(photo?.gps) || f.map }, body: null }); };
   const viaShare = !!pic && dev.share && dev.phone && !dev.ios; // Android: फोटो, विषय आणि मजकूर एकत्र जातात; फक्त पत्ता पेस्ट करावा लागतो
   const toId = live ? 'manualTo' : 'testTo';
@@ -156,17 +158,22 @@ export default function Portal() {
     })().catch(() => { setError('नोंद जतन झाली नाही. इंटरनेट तपासा.'); return null; }).finally(() => { saving.current = null; }));
   }
   function openMail(e) { if (!isEmail(to)) { e?.preventDefault(); fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return false; } up({ opened: true }); save(); return true; }
-  async function savePic() {
-    const file = toFile(pic);
-    if (dev.ios && dev.share) { try { await navigator.share({ files: [file] }); setNote('आता मेल उघडा आणि फोटो जोडा.'); } catch (e) { if (e.name !== 'AbortError') setNote('फोटोवर बोट दाबून ठेवा आणि जतन करा.'); } return; }
-    const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  function savePic() { // फक्त Android आणि कॉम्प्युटर. iPhone वर हा मार्ग भरवशाचा नाही.
+    const file = toFile(pic), a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
+  }
+  /** iPhone: फोटो क्लिपबोर्डवर, मग पत्त्यासह भरलेला मेल. तिथे फक्त Paste करायचं. */
+  async function pasteMail() {
+    if (!isEmail(to)) return fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId);
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.current ?? toPng(pic) })]); }
+    catch { return setNote('फोटो कॉपी झाला नाही. ‘शेअर करा’ वापरून बघा.'); }
+    up({ opened: true }); save(); location.href = mailtoUrl(mail);
   }
   async function shareMail() {
     if (!isEmail(to)) return fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId);
     navigator.clipboard?.writeText([to, mail.cc].filter(Boolean).join(', ')).catch(() => {}); // share च्या आधी, नाहीतर परवानगी जाते
     try { await navigator.share({ files: [toFile(pic)], title: mail.subject, text: body }); up({ opened: true }); save(); }
-    catch (e) { if (e.name !== 'AbortError') setError('शेअर झालं नाही. फोटो जतन करा आणि मेल उघडा.'); }
+    catch (e) { if (e.name !== 'AbortError') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.'); }
   }
   async function markSent() { setBusy(true); const id = await save(); setBusy(false); if (id) { settled([id]); go(4, { id }); } }
   async function notSent() { setBusy(true); const id = saving.current ? await saving.current : s.id; if (!id || await remove([id])) { up({ opened: false, id: null }); setNote('नोंद काढली. मजकूर बदलून पुन्हा पाठवू शकता.'); } setBusy(false); }
@@ -250,10 +257,11 @@ export default function Portal() {
       {!s.opened && <details><summary>मजकूर बदला</summary><div className="form"><label>विषय<input id="subject" maxLength={250} value={subject} onChange={(e) => up({ subject: e.target.value })} /></label>
         <label>मजकूर<textarea id="text" rows={14} maxLength={3500} value={body} onChange={(e) => up({ body: e.target.value })} /></label></div></details>}
       {live && !s.opened && <p>हा मेल थेट या कार्यालयाला जाईल. माहिती खरी आहे याची खात्री करा.</p>}
-      {err}{!s.opened && pic ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a></>}</div>
+      {err}{!s.opened && pic ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : dev.ios ? 'मेल उघडला की मजकुरावर बोट दाबून ठेवा आणि Paste निवडा. फोटो तिथे येईल.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : dev.ios ? <><button className="btn" id="paste" onClick={pasteMail}>फोटो कॉपी करून मेल उघडा</button>{dev.share && <button className="link" id="share" onClick={shareMail}>शेअर करा</button>}</> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a></>}</div>
         : !s.opened ? <div className="acts stick"><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a><button className="link" onClick={() => { if (openMail()) copyText(mail); }}>कॉपी करा</button>{back(2)}</div>
         : <div className="ask stick"><b>मेलमध्ये ‘पाठवा’ दाबलं का?</b>{note && <p role="status">{note}</p>}<div className="acts"><button className="btn" id="sent" disabled={busy} onClick={markSent}>हो, पाठवला</button><button className="link" disabled={busy} onClick={notSent}>नाही</button><a className="link" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>मेल पुन्हा उघडा</a></div>
-          {pic && <p className="help">फोटो जोडला ना? नसेल तर <button className="link" onClick={savePic}>फोटो जतन करा</button> आणि मेलमध्ये जोडा.</p>}
+          {pic && (dev.ios ? <p className="help">मेलमध्ये मजकुरावर बोट दाबून ठेवा आणि <b>Paste</b> निवडा. फोटो आला नाही? {dev.share && <><button className="link" onClick={shareMail}>फोटो शेअर करा</button> आणि Gmail निवडा, किंवा </>}वरच्या फोटोवर बोट दाबून जतन करा.</p>
+            : <p className="help">फोटो जोडला ना? नसेल तर <button className="link" onClick={savePic}>फोटो जतन करा</button> आणि मेलमध्ये जोडा.</p>)}
           {dev.phone && <p className="help">मेल उघडला नाही? {dev.ios && <><a href={gmailAppUrl(mail)}>Gmail ॲप उघडा</a> किंवा </>}<button className="link" onClick={() => copyText(mail)}>मजकूर कॉपी करा</button> आणि <span className="to">{to}</span> वर पाठवा.</p>}</div>}</div></>,
     () => <><div className="won"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#1f5a49" /><path d="m20 37 11 11 22-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>{h2('तक्रार पाठवली!')}<p>पहिलं पाऊल तुम्ही उचललं. आता पाठपुरावा करूया.</p></div>{current && <div className="form">
       <div><p>उत्तर आलं का ते विसरू नये, म्हणून Google Calendar मध्ये आठवण ठेवा.</p><div className="acts" style={{ marginTop: 12 }}>{calendar(current, 'btn')}</div></div>
