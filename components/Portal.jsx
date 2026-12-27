@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Shop, TILE } from './Art.jsx';
 import { supabase } from '../lib/supabase.js';
 import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
-import { REMIND_DAYS, TYPES, addDays, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, portalFor, reminder, route, usesWard, validate } from '../lib/complaint.js';
+import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, portalFor, reminder, route, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft';
+const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
 const fresh = () => ({ step: 0, type: '', form: emptyForm(), live: false, testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null });
 const out = { target: '_blank', rel: 'noopener noreferrer' };
 
@@ -89,10 +91,8 @@ export default function Portal() {
   const current = cases.find((c) => c.id === s.id);
 
   const view = [
-    () => <><h1>मराठी दिसत नाही?<br />एक तक्रार करा.</h1>
-      <div className="pick">{Object.entries(TYPES).map(([k, t]) => <button key={k} onClick={() => go(1, { type: k, subject: null, body: null, form: type === k ? f : { ...f, issue: '' } })}><span><b>{t.name}</b><span className="soft">{t.desc}</span></span><i aria-hidden="true">→</i></button>)}</div>
-      <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांना हे राज्याचे नियम लागू नाहीत.</p></>,
-    () => <>{h2('काय आढळलं?')}<div className="form">
+    () => null,
+    () => <><div className={`kind t-${type}`}>{TILE[type]}<div><b>{f.place || TYPES[type].name}</b><span>{f.issue || TYPES[type].desc}</span></div></div>{h2('काय आढळलं?')}<div className="form">
       {type === 'office' && <label>कार्यालय कोणाचं?{sel('body', [['state', 'राज्य सरकार'], ['local', 'BMC वॉर्ड']])}</label>}
       <label>{TYPES[type].place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>
       {usesWard(type, f) ? <label>वॉर्ड{sel('ward', WARDS.map((w) => [w[0], `${w[0]}: ${w[2]}`]), 'निवडा')}</label> : <label>जिल्हा{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
@@ -112,32 +112,40 @@ export default function Portal() {
       <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{f.officeEmail && !usesWard(type, f) && type === 'office' ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
       <label className="ck"><input id="live" type="checkbox" checked={s.live} onChange={(e) => up({ live: e.target.checked, opened: false })} /><span>ही खरी तक्रार आहे. या विभागाला पाठवा.</span></label>
       {!s.live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>}
-      <details><summary>मजकूर पाहा किंवा बदला</summary><div className="form"><label>विषय<input id="subject" maxLength={250} value={subject} onChange={(e) => up({ subject: e.target.value })} /></label>
+      <div className="paper"><b>{subject}</b><div>{body}</div></div>
+      <details><summary>मजकूर बदला</summary><div className="form"><label>विषय<input id="subject" maxLength={250} value={subject} onChange={(e) => up({ subject: e.target.value })} /></label>
         <label>मजकूर<textarea id="text" rows={14} maxLength={3500} value={body} onChange={(e) => up({ body: e.target.value })} /></label></div></details>
       {err}{!s.opened ? <div className="acts"><a className="btn" id="gmail" href={gmailUrl(mail)} onClick={openMail} {...out}>Gmail मध्ये उघडा</a><button className="link" onClick={() => { up({ opened: true }); copyText(mail); }}>कॉपी करा</button>{back(1)}</div>
         : <><p>Gmail मध्ये ‘पाठवा’ दाबलं का?</p><div className="acts"><button className="btn" id="sent" disabled={busy} onClick={markSent}>हो, पाठवला</button><a className="link" id="gmail" href={gmailUrl(mail)} onClick={openMail} {...out}>Gmail पुन्हा उघडा</a></div></>}</div></>,
-    () => <>{h2('तक्रार नोंदवली')}{current && <div className="form">
+    () => <><div className="won"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#1f5a49" /><path d="m20 37 11 11 22-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>{h2('तक्रार पाठवली!')}<p>पहिलं पाऊल तुम्ही उचललं. आता पाठपुरावा करूया.</p></div>{current && <div className="form">
       <div><p>उत्तर आलं का ते विसरू नये, म्हणून Google Calendar मध्ये आठवण ठेवा.</p><div className="acts" style={{ marginTop: 12 }}>{calendar(current, 'btn')}</div></div>
       <div><p>तक्रार क्रमांक हवा असेल तर सरकारी पोर्टलवरही नोंदवा.</p>{testNote(current)}{portal(current)}</div>
       {reference(current)}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button></div>}</>,
   ];
 
+  const home = tab === 'new' && s.step === 0;
   return <>
-    <header className="wrap"><strong>एक तक्रार</strong><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
-    <main className="wrap">
-      {tab === 'new' ? <>{s.step > 0 && <div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>
+    <div className="top"><header className="wrap wide"><strong>एक तक्रार</strong><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
+      {home && <section className="hero wrap wide"><div><h1>मराठी दिसत नाही? एक तक्रार करा.</h1><p>पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या Gmail मधून.</p></div><Shop /></section>}</div>
+    {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
+      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => go(1, { type: k, subject: null, body: null, form: type === k ? f : { ...f, issue: '' } })}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
+      <ol className="how"><li><b>माहिती भरा</b>योग्य विभाग आणि कायद्याचा उल्लेख आपोआप येतो.</li><li><b>Gmail मधून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
+      <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांना हे राज्याचे नियम लागू नाहीत.</p></main>}
+    {!home && <main className="wrap">
+      {tab === 'new' ? <>{<div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>
         : <><h1>माझ्या तक्रारी</h1>
           {supabase && !user ? <><div className="acts"><button className="btn" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button></div>{err}</>
             : !cases.length ? <p className="soft">अजून एकही तक्रार नाही.</p>
             : <div>{cases.map((c) => { const done = c.status === 'resolved'; return <article className="item" key={c.id}>
               <h2>{c.place}, {c.area}</h2>
-              <p className="soft">{done ? 'निकाली निघाली' : `पाठवली: ${fmt(c.sent_at)} · आठवण: ${fmt(addDays(c.sent_at, REMIND_DAYS))}`}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
+              <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? '#1f5a49' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>
+              <p className="soft">पाठवली: {fmt(c.sent_at)}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
               <div className="acts">{!done && <a className="link" href={gmailUrl({ to: c.recipient, cc: c.cc, ...reminder(c, user?.user_metadata?.full_name) })} {...out}>आठवण मेल</a>}<button className="link" onClick={() => patch(c, { status: done ? 'sent' : 'resolved' }, 'जतन झालं.')}>{done ? 'पुन्हा सुरू करा' : 'निकाली निघाली'}</button></div>
               <details><summary>अधिक</summary><div className="form">{!done && <div className="acts">{calendar(c, 'link')}{portal(c)}</div>}{testNote(c)}{reference(c)}<button className="link" onClick={() => remove([c.id])}>नोंद काढा</button></div></details>
             </article>; })}</div>}
           {user && <p className="soft">{user.email} · <button className="link soft" onClick={() => supabase.auth.signOut()}>लॉगआउट</button>{cases.length > 1 && <> · <button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
       <p className="soft" role="status">{note}</p>
-    </main>
-    <footer className="wrap">हे सरकारी पोर्टल नाही. सध्या फक्त मुंबईसाठी.{!supabase && ' नमुना मोड: माहिती साठवली जात नाही.'} सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
+    </main>}
+    <footer className={home ? 'wrap wide' : 'wrap'}>हे सरकारी पोर्टल नाही. सध्या फक्त मुंबईसाठी.{!supabase && ' नमुना मोड: माहिती साठवली जात नाही.'} सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
   </>;
 }

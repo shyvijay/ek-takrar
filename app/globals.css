@@ -33,3 +33,41 @@ details summary{cursor:pointer;padding:8px 0;color:var(--soft)}details[open] sum
 footer{border-top:1px solid var(--line);padding-block:20px 32px;color:var(--soft);font-size:15px}
 @media(max-width:480px){h1{font-size:34px}nav a{margin-left:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* रंगीत थर */
+:root{--yel:#ffd23f;--grn:#1f5a49}
+.top{background:var(--red);color:#fff}
+.top header,.wide{max-width:1080px}
+.top nav a{color:#fff;opacity:.85}.top nav a[aria-current]{color:#fff;opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px}
+.top :focus-visible{outline-color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:end;padding-block:28px 0}
+.hero h1{font-size:clamp(46px,7vw,82px);font-weight:700;line-height:1}
+.hero>div:first-child{align-self:center;padding-bottom:32px;display:grid;gap:18px}.hero p{font-size:20px;line-height:1.5}
+.shop{position:relative;width:100%;max-width:480px;justify-self:end;container-type:inline-size}.shop svg{display:block;width:100%}
+.sign{position:absolute;left:11%;top:10.5%;width:74%;height:21%;padding:0;border:0;background:none;cursor:pointer;perspective:800px}
+.sign:focus-visible{outline-color:#161616}
+.flip{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(180deg);animation:flip .7s 1s cubic-bezier(.3,1.5,.6,1) backwards}
+@keyframes flip{from{transform:rotateX(0)}}
+.flip span{position:absolute;inset:0;display:grid;place-items:center;border-radius:4px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip .en{background:#fff;color:#161616;font:700 11cqw/1 Khand,sans-serif}
+.flip .mr{background:#c21a1a;color:#fff;font:700 13cqw/1 Khand,Mukta,sans-serif;padding-top:2cqw;transform:rotateX(180deg)}
+.hint{position:absolute;right:15%;top:32.5%;padding:3px 12px;border-radius:99px;background:#fff;color:#161616;font-size:15px!important;font-weight:600;pointer-events:none}
+.home{padding-block:44px 64px;display:grid;gap:22px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tiles button{display:grid;gap:14px;align-content:start;padding:22px;border:0;border-radius:10px;text-align:left;cursor:pointer;transition:transform .18s}
+.tiles button:hover{transform:translateY(-6px)}.tiles svg{height:104px;max-width:100%}
+.tiles b{display:flex;justify-content:space-between;font:700 30px/1.1 Khand,Mukta,sans-serif}.tiles b i{font-style:normal;transition:transform .18s}.tiles button:hover i{transform:translateX(5px)}
+.t-office{background:var(--yel);color:#161616}.t-shop{background:var(--red);color:#fff}.t-school{background:var(--grn);color:#fff}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;margin:20px 0 0;padding:0}.how li{border-top:3px solid var(--ink);padding-top:10px}.how b{display:block;font-size:19px}
+.bar{height:8px;border-radius:9px;overflow:hidden}.bar i{border-radius:9px}
+main h2{font-size:34px;font-weight:700}
+.kind{display:flex;align-items:center;gap:18px;padding:16px 20px;border-radius:10px}.kind svg{width:88px;flex:none}.kind b{font:700 26px/1.15 Khand,Mukta,sans-serif;overflow-wrap:anywhere}.kind span{display:block;font-size:15px}
+.paper{padding:24px;border-radius:4px;background:#fffdf5;color:#1c1b19;box-shadow:0 0 0 1px #e4dcc4,8px 8px 0 var(--yel)}
+.paper b{display:block;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #d8cfb4}.paper div{white-space:pre-line;font-size:16px;overflow-wrap:anywhere}
+.won{display:grid;gap:14px;padding:28px 24px;border-radius:10px;background:var(--yel);color:#161616}.won h2{font-size:44px}.won svg{width:72px}.won path{stroke-dasharray:80;animation:tick .6s .15s backwards}@keyframes tick{from{stroke-dashoffset:80}}
+.days{display:grid;gap:6px}.days b{font-weight:600}
+.item{border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px}
+.item h2{font-size:27px}
+.btn{border-radius:8px;min-height:54px;font-size:18px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr);gap:8px;padding-top:12px}.hero>div:first-child{padding-bottom:12px;gap:10px}.hero p{font-size:18px}.shop{justify-self:center;max-width:360px}.home{padding-top:28px}.tiles{grid-template-columns:minmax(0,1fr);gap:12px}.tiles button{grid-template-columns:104px minmax(0,1fr);align-items:center;padding:16px}.tiles svg{width:104px;height:auto}.tiles b{font-size:26px}.how{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
