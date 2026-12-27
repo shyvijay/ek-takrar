@@ -38,3 +38,6 @@ npm test
 - [ ] MARG ची लिंक भारतातून उघडून तपासणे
 
 आठवण Google Calendar मधून ठेवली जाते. `complaint_contacts` टेबल SMS/WhatsApp साठी राखीव आहे; सध्या ॲप मोबाईल नंबर मागत नाही.
+
+## फोटो
+फोटो `supabase/functions/photo` मधून `photos` साठवणीत जातो आणि मेलमध्ये `/p/<नाव>.jpg` ही लिंक येते (`vercel.json` ती वळवतं). ९० दिवसांनी रोजचं काम जुने फोटो काढतं. फंक्शन `verify_jwt = false` ठेवून deploy करा; तपासणी फंक्शनमध्येच आहे. वेगळ्या project साठी `vercel.json` आणि migration मधला पत्ता बदला.

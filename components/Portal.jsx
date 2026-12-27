@@ -8,18 +8,19 @@ import Rti from './Rti.jsx';
 import ShareCard from './ShareCard.jsx';
 import { RTI_DAYS, rtiAllowed } from '../lib/rti.js';
 import { stamp, toFile, toPng } from '../lib/photo.js';
+import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
 import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
-import { REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
+import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
 
-const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases';
+const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
-const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null, photo: null, sign: false, full: false });
+const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null, photo: null, sign: false, full: false, up: null });
 const SITE = 'https://ek-takrar.vercel.app';
 /** नाव किंवा ठिकाण कधीही जात नाही, फक्त विषय */
 const shareUrl = (kind) => `https://wa.me/?text=${encodeURIComponent(`${kind ? `मी ‘${kind}’ या विषयावर तक्रार पाठवली. तुमच्या भागात अडचण असेल तर तुम्हीही करा.` : 'खड्डा, कचरा, वीज, पाणी की इंग्रजी पाटी? विषय निवडा, तक्रार मेल तयार मिळतो.'}\n\nएक तक्रार: ${SITE}`)}`;
@@ -97,6 +98,7 @@ export default function Portal() {
       setTest(sessionStorage.getItem(TEST) === '1'); setPending(JSON.parse(localStorage.getItem(PENDING)) ?? []);
     } catch {}
     if (location.hash === '#mine') setTab('mine'); // Home Screen आयकॉनचा शॉर्टकट
+    try { setPhotos(JSON.parse(localStorage.getItem(PHOTOS)) ?? {}); } catch {}
     try { setLocals(JSON.parse(localStorage.getItem(LOCAL)) ?? []); } catch {}
     let share = false; try { share = navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch {}
     setDev({ ...device(navigator.userAgent, navigator.maxTouchPoints), share });
@@ -135,16 +137,38 @@ export default function Portal() {
     let gone = false; stamp(s.photo.raw, { ...info, at: s.photo.at, gps: s.photo.gps }).then((u) => { if (!gone) setPic(u); }, () => { if (!gone) setNote('फोटोवर माहिती छापता आली नाही. पुन्हा काढा.'); });
     return () => { gone = true; };
   }, [s.photo, info.title, info.where, info.name]);
+  const [sending, setSending] = useState(''); // फोटो अपलोड: '' | 'busy' | 'fail'
+  const [photos, setPhotos] = useState({}); // तक्रार id → { path, key }; key असल्यामुळे वापरकर्ता स्वतः फोटो काढू शकतो
+  const uploaded = useRef(''); // कुठला फोटो अपलोड झाला. ठिकाण किंवा नाव बदललं तर पुन्हा लागतो.
+  const forget = (x) => x && removePhoto(x).catch(() => {});
+  useEffect(() => { // मेलच्या पानावर येताच अपलोड, म्हणजे बटण दाबल्यावर थांबावं लागत नाही
+    if (!canUpload || s.step !== 3 || s.opened || !pic || (f.link && uploaded.current === pic)) return;
+    let gone = false; setSending('busy');
+    const t = setTimeout(async () => {
+      try {
+        const x = await uploadPhoto(pic); if (gone) return forget(x);
+        forget(s.up); uploaded.current = pic; const link = photoLink(SITE, x.path);
+        setS((o) => ({ ...o, up: x, form: { ...o.form, link }, body: o.body === null ? null : o.form.link && o.body.includes(o.form.link) ? o.body.replace(o.form.link, link) : o.body.includes(ATTACHED) ? o.body.replace(ATTACHED, `छायाचित्र: ${link}`) : `${o.body}\n\nछायाचित्र: ${link}` })); setSending('');
+      } catch { if (!gone) setSending('fail'); }
+    }, 300);
+    return () => { gone = true; clearTimeout(t); };
+  }, [s.step, s.opened, pic]);
+  const waiting = canUpload && !!pic && sending === 'busy', attach = !!pic && !f.link; // attach: अपलोड जमलं नाही, फोटो हाताने जोडायचा
   const png = useRef(null); // आधीच तयार ठेवतो; टॅपनंतर उशीर झाला तर iPhone कॉपी करू देत नाही
   useEffect(() => { png.current = null; if (pic && dev.ios) toPng(pic).then((b) => { png.current = b; }, () => {}); }, [pic, dev.ios]);
-  const setPhoto = (photo) => { setCam(false); up({ photo, form: { ...f, photo: photo ? 'yes' : '', map: mapOf(photo?.gps) || f.map }, body: null }); };
-  const viaShare = !!pic && dev.share && dev.phone && !dev.ios; // Android: फोटो, विषय आणि मजकूर एकत्र जातात; फक्त पत्ता पेस्ट करावा लागतो
+  const setPhoto = (photo) => { setCam(false); forget(s.up); uploaded.current = ''; up({ photo, up: null, form: { ...f, link: '', photo: photo ? 'yes' : '', map: mapOf(photo?.gps) || f.map }, body: null }); };
+  const viaShare = attach && dev.share && dev.phone && !dev.ios; // Android: फोटो, विषय आणि मजकूर एकत्र जातात; फक्त पत्ता पेस्ट करावा लागतो
   const toId = live ? 'manualTo' : 'testTo';
 
   const copyText = (c) => copy(`${c.subject}\n\n${c.body}`);
   const copy = (text) => navigator.clipboard.writeText(text).then(() => setNote('मजकूर कॉपी झाला.'), () => setNote('कॉपी झालं नाही. मजकूर निवडून कॉपी करा.'));
   const setPend = (fn) => setPending((l) => { const n = fn(l); try { localStorage.setItem(PENDING, JSON.stringify(n)); } catch {} return n; });
   const keepLocal = (fn) => setLocals((l) => { const n = fn(l); try { localStorage.setItem(LOCAL, JSON.stringify(n)); } catch {} return n; });
+  const keepPhotos = (fn) => setPhotos((o) => { const n = fn(o); try { localStorage.setItem(PHOTOS, JSON.stringify(n)); } catch {} return n; });
+  async function dropPhoto(id) {
+    try { await removePhoto(photos[id]); } catch { return setNote('फोटो काढता आला नाही. पुन्हा प्रयत्न करा.'); }
+    keepPhotos(({ [id]: _, ...rest }) => rest); setNote('फोटो काढला. मेलमधली लिंक साधारण तासाभरात बंद होईल.');
+  }
   const settled = (ids) => setPend((l) => l.filter((x) => !ids.includes(x)));
   /** मेल उघडताच नोंद जतन होते: लॉगिन असेल तर खात्यात, नसेल तर याच ब्राउझरमध्ये. एकाच तक्रारीसाठी दोनदा नाही. */
   function save() {
@@ -157,7 +181,7 @@ export default function Portal() {
         if (e) { setError(e.message?.includes('daily_limit') ? 'आजची ५ तक्रारींची मर्यादा पूर्ण झाली आहे. ही तक्रार ‘माझ्या तक्रारी’ मध्ये जतन झाली नाही.' : 'नोंद जतन झाली नाही. मेल पाठवला असेल तर ‘हो, पाठवला’ दाबा, पुन्हा प्रयत्न करू.'); return null; }
         saved = data; setMine((l) => [saved, ...l]);
       } else keepLocal((l) => [saved, ...l]);
-      setPend((l) => [...l, saved.id]); setS((o) => ({ ...o, id: saved.id }));
+      setPend((l) => [...l, saved.id]); if (s.up) keepPhotos((o) => ({ ...o, [saved.id]: s.up })); setS((o) => ({ ...o, id: saved.id }));
       return saved.id;
     })().catch(() => { setError('नोंद जतन झाली नाही. इंटरनेट तपासा.'); return null; }).finally(() => { saving.current = null; }));
   }
@@ -210,7 +234,7 @@ export default function Portal() {
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
-  const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: day(), name: f.name } });
+  const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: day(), name: f.name } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
   // लक्ष द्यायच्या तक्रारी वर
   const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
@@ -244,8 +268,8 @@ export default function Portal() {
     () => <>{h2('थोडी अधिक माहिती')}<form className="form flow" onSubmit={(e) => { e.preventDefault(); const x = validate(type, f); x ? fail(x[1], x[0]) : f.name.trim() ? go(3) : fail('कृपया तुमचं नाव लिहा.', 'name'); }}>
       <DateField key={type + f.topic} value={f.date} onChange={(d) => up({ form: { ...f, date: d }, subject: null, body: null })} />
       <div className="field" role="group" aria-label="फोटो"><b>फोटो <span className="soft">(ऐच्छिक)</span></b>
-        {s.photo ? <><img className="shot" src={pic || s.photo.raw} alt="माहिती छापलेला फोटो" /><div className="acts"><button type="button" className="link" onClick={() => setCam(true)}>पुन्हा काढा</button><button type="button" className="link" onClick={() => setPhoto(null)}>काढून टाका</button></div></>
-          : <><button type="button" className="btn alt snap" id="camera" onClick={() => setCam(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 7 7.5H4A1.5 1.5 0 0 0 2.500 9v9.500A1.500 1.500 0 0 0 4 20h16a1.500 1.500 0 0 0 1.500-1.500V9A1.500 1.500 0 0 0 20 7.500h-3L15.500 5z" /><circle cx="12" cy="13.500" r="3.700" /></svg>कॅमेरा उघडा</button><span className="soft">तारीख, वेळ आणि ठिकाण फोटोवर छापलं जाईल. लोकांचे चेहरे टाळा.</span></>}</div>
+        {s.photo ? <><img className="shot" src={pic || s.photo.raw} alt="माहिती छापलेला फोटो" /><div className="acts"><button type="button" className="link" onClick={() => setCam(true)}>पुन्हा काढा</button><button type="button" className="link" onClick={() => setPhoto(null)}>काढून टाका</button></div><label className="ck"><input type="checkbox" checked={s.sign} onChange={(e) => up({ sign: e.target.checked })} /><span>फोटोवर माझं नावही छापा</span></label></>
+          : <><button type="button" className="btn alt snap" id="camera" onClick={() => setCam(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 7 7.5H4A1.5 1.5 0 0 0 2.500 9v9.500A1.500 1.500 0 0 0 4 20h16a1.500 1.500 0 0 0 1.500-1.500V9A1.500 1.500 0 0 0 20 7.500h-3L15.500 5z" /><circle cx="12" cy="13.500" r="3.700" /></svg>कॅमेरा उघडा</button><span className="soft">तारीख, वेळ आणि ठिकाण फोटोवर छापलं जाईल.{canUpload && ' मेलमध्ये फोटोची लिंक जाते; लिंक असलेला कोणीही तो बघू शकतो.'} लोकांचे चेहरे टाळा.</span></>}</div>
       <Place map={f.map} onChange={(map) => up({ form: { ...f, map }, body: null, photo: map || !s.photo ? s.photo : { ...s.photo, gps: null } })} />
       <details open={!!(f.address || f.details) || undefined}><summary>अधिक माहिती (ऐच्छिक)</summary><div className="form">
         <label>पत्ता<input id="address" maxLength={120} value={f.address} onChange={set('address')} /></label>
@@ -256,15 +280,16 @@ export default function Portal() {
     () => <>{h2('मेल तयार आहे')}<div className="form flow">
       <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
-      {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{!s.opened && <label className="ck"><input type="checkbox" checked={s.sign} onChange={(e) => up({ sign: e.target.checked })} /><span>फोटोवर माझं नावही छापा</span></label>}</figure>}
+      {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
       <div className={s.full ? 'paper' : 'paper short'}><b>{subject}</b><div>{body}</div>{!s.full && <button className="link" onClick={() => up({ full: true })}>पूर्ण पत्र बघा</button>}</div>
       {!s.opened && <details><summary>मजकूर बदला</summary><div className="form"><label>विषय<input id="subject" maxLength={250} value={subject} onChange={(e) => up({ subject: e.target.value })} /></label>
         <label>मजकूर<textarea id="text" rows={14} maxLength={3500} value={body} onChange={(e) => up({ body: e.target.value })} /></label></div></details>}
       {live && !s.opened && <p>हा मेल थेट या कार्यालयाला जाईल. माहिती खरी आहे याची खात्री करा.</p>}
-      {err}{!s.opened && pic ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : dev.ios ? 'मेल उघडला की मजकुरावर बोट दाबून ठेवा आणि Paste निवडा. फोटो तिथे येईल.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : dev.ios ? <><button className="btn" id="paste" onClick={pasteMail}>फोटो कॉपी करून मेल उघडा</button>{dev.share && <button className="link" id="share" onClick={shareMail}>शेअर करा</button>}</> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a></>}</div>
+      {err}{!s.opened && waiting ? <div className="acts stick"><button className="btn" disabled>फोटो अपलोड होतोय…</button>{back(2)}</div>
+        : !s.opened && attach ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : dev.ios ? 'मेल उघडला की मजकुरावर बोट दाबून ठेवा आणि Paste निवडा. फोटो तिथे येईल.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : dev.ios ? <><button className="btn" id="paste" onClick={pasteMail}>फोटो कॉपी करून मेल उघडा</button>{dev.share && <button className="link" id="share" onClick={shareMail}>शेअर करा</button>}</> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a></>}</div>
         : !s.opened ? <div className="acts stick"><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a><button className="link" onClick={() => { if (openMail()) copyText(mail); }}>कॉपी करा</button>{back(2)}</div>
         : <div className="ask stick"><b>मेलमध्ये ‘पाठवा’ दाबलं का?</b>{note && <p role="status">{note}</p>}<div className="acts"><button className="btn" id="sent" disabled={busy} onClick={markSent}>हो, पाठवला</button><button className="link" disabled={busy} onClick={notSent}>नाही</button><a className="link" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>मेल पुन्हा उघडा</a></div>
-          {pic && (dev.ios ? <p className="help">मेलमध्ये मजकुरावर बोट दाबून ठेवा आणि <b>Paste</b> निवडा. फोटो आला नाही? {dev.share && <><button className="link" onClick={shareMail}>फोटो शेअर करा</button> आणि Gmail निवडा, किंवा </>}वरच्या फोटोवर बोट दाबून जतन करा.</p>
+          {attach && (dev.ios ? <p className="help">मेलमध्ये मजकुरावर बोट दाबून ठेवा आणि <b>Paste</b> निवडा. फोटो आला नाही? {dev.share && <><button className="link" onClick={shareMail}>फोटो शेअर करा</button> आणि Gmail निवडा, किंवा </>}वरच्या फोटोवर बोट दाबून जतन करा.</p>
             : <p className="help">फोटो जोडला ना? नसेल तर <button className="link" onClick={savePic}>फोटो जतन करा</button> आणि मेलमध्ये जोडा.</p>)}
           {dev.phone && <p className="help">मेल उघडला नाही? {dev.ios && <><a href={gmailAppUrl(mail)}>Gmail ॲप उघडा</a> किंवा </>}<button className="link" onClick={() => copyText(mail)}>मजकूर कॉपी करा</button> आणि <span className="to">{to}</span> वर पाठवा.</p>}</div>}</div></>,
     () => <><div className="won"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#1f5a49" /><path d="m20 37 11 11 22-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>{h2('तक्रार पाठवली!')}<p>पहिलं पाऊल तुम्ही उचललं. आता पाठपुरावा करूया.</p></div>{current && <div className="form">
@@ -307,15 +332,15 @@ export default function Portal() {
               <div className="stats"><span><b>{mr(open.length)}</b>चालू</span><span><b>{mr(cases.length - open.length)}</b>निकाली</span><button className="btn alt" onClick={goHome}>नवी तक्रार</button></div>
               {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : ''}${done ? ' done' : ''}`} key={c.id}>
               <div className="what">{ICON[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
-              {asks && <div className="ask"><b>हा मेल पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => remove([c.id])}>नाही, नोंद काढा</button></div></div>}
+              {asks && <div className="ask"><b>हा मेल पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => { if (photos[c.id] && s.id !== c.id) dropPhoto(c.id); remove([c.id]); }}>नाही, नोंद काढा</button></div></div>}
               {!asks && <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? 'var(--ok)' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>}
               <p className="soft">{asks ? 'नोंदवली' : 'पाठवली'}: {fmt(c.sent_at)}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
               <div className="acts">{!done && !asks && <a className={days(c) >= REMIND_DAYS ? 'btn' : 'btn alt'} href={mailHref({ to: c.recipient, cc: c.cc, ...reminder(c, c.name || user?.user_metadata?.full_name) })} {...tab_}>आठवण मेल</a>}<button className={asks ? 'link' : 'btn alt'} onClick={() => patch(c, { status: done ? 'sent' : 'resolved' }, 'जतन झालं.')}>{done ? 'पुन्हा सुरू करा' : 'निकाली निघाली'}</button>{!done && !asks && days(c) >= RTI_DAYS && rtiAllowed(c) && <button className="btn alt" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>
-              <details><summary>अधिक</summary><div className="form">{!done && <div className="acts">{calendar(c, 'link')}{portal(c)}{!asks && days(c) < RTI_DAYS && rtiAllowed(c) && <button className="link" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>}{testNote(c)}{reference(c)}<button className="link" onClick={() => remove([c.id])}>नोंद काढा</button></div></details>
+              <details><summary>अधिक</summary><div className="form">{!done && <div className="acts">{calendar(c, 'link')}{portal(c)}{!asks && days(c) < RTI_DAYS && rtiAllowed(c) && <button className="link" onClick={() => openRti(c.id)}>माहिती अधिकार अर्ज</button>}</div>}{testNote(c)}{reference(c)}{photos[c.id] && <button className="link" onClick={() => dropPhoto(c.id)}>फोटो सर्व्हरवरून काढा</button>}<button className="link" onClick={() => remove([c.id])}>नोंद काढा</button></div></details>
             </article>; })}</div>}
           {hasDb && !user && <div className="opt"><b>आधी लॉगिन करून तक्रार पाठवली होती?</b><p>लॉगिन केल्यावर ती इथे दिसेल.{locals.length > 0 && ' इथल्या नोंदी मात्र फक्त या ब्राउझरमध्ये आहेत.'}</p>{signIn}{err}</div>}
           {(user || cases.length > 1) && <p className="soft">{user && <>{user.email} · <button className="link soft" onClick={() => db().then((s) => s.auth.signOut())}>लॉगआउट</button></>}{cases.length > 1 && <>{user && ' · '}<button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
-      <p className="soft" role="status">{tab === 'new' && s.step === 3 && (s.opened || pic) ? '' : note}</p>
+      <p className="soft" role="status">{tab === 'new' && s.step === 3 && (s.opened || attach) ? '' : note}</p>
     </main>}
     {cam && <Camera title={info.title} where={info.where} onShot={setPhoto} onClose={() => setCam(false)} />}
     <footer className={tabs ? `${wide} tabbed` : wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी. सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>

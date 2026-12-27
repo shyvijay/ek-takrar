@@ -130,3 +130,8 @@ test('शेअर कार्डवर वॉर्ड किंवा गा�
   assert.deepEqual(['A वॉर्ड, मुंबई', 'पैठण, छत्रपती संभाजीनगर', 'पुणे'].map(cardCity), ['मुंबई', 'छत्रपती संभाजीनगर', 'पुणे']);
   assert.ok(!decodeURIComponent(iconUrl('<svg viewBox="0 0 1 1"><path fill="var(--ic-gap)"/><path fill="var(--ic)"/></svg>')).includes('var('));
 });
+
+test('फोटो अपलोड झाला तर पत्रात लिंक, नाहीतर सोबत जोडल्याचा उल्लेख', () => {
+  const b = (o) => letter('civic', f({ topic: 'road', ward: 'A', photo: 'yes', ...o })).body;
+  assert.match(b({ link: 'https://ek-takrar.vercel.app/p/x.jpg' }), /छायाचित्र: https:\/\/ek-takrar\.vercel\.app\/p\/x\.jpg/); assert.ok(!b({ link: 'x' }).includes('सोबत')); assert.match(b({}), /सोबत: छायाचित्र/);
+});
