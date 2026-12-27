@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody, relocate, area } from '../lib/complaint.js';
+import { emptyForm, gmailUrl, letter, route, validate, isEmail, calendarUrl, portalFor, reminder, pickOffice, pickBody, relocate, area, describe } from '../lib/complaint.js';
 import { WARDS, OFFICES } from '../lib/directory.js';
 import { CITIES, DISTRICTS, REGIONS, officesFor, searchOffices } from '../lib/state.js';
 import { TOPICS, SUPPLIERS, supplierFor } from '../lib/topics.js';
@@ -73,4 +73,11 @@ test('महाराष्ट्र: योग्य विभाग', () => {
   const o = pickOffice(f({ region: 'नागपूर' }), 'other'); assert.equal(route('office', { ...o, place: 'तहसील' }).to, 'collector.nagpur@maharashtra.gov.in');
   assert.equal(route('office', pickOffice(f({ region: 'पुणे' }), 'पोलीस अधीक्षक कार्यालय, पुणे')).to, 'sp.pune.r@mahapolice.gov.in');
   for (const region of REGIONS.slice(1)) for (const [k, t] of Object.entries(TOPICS)) for (const x of t.issues) { const q = relocate('civic', f({ region, topic: k, issue: x.name }), { city: 'village', town: 'नमुना' }); const m = letter('civic', q); assert.ok(isEmail(to(q)) && !/undefined/.test(m.body + m.subject + route('civic', q).label), region + k); assert.ok(area('civic', q).length <= 60); }
+});
+
+test('नोंदीवरून कार्डचं शीर्षक', () => {
+  assert.deepEqual(describe({ type: 'office', subject: '[चाचणी] गटाराबाबत तक्रार: मॅनहोलचं झाकण नाही, xyz, D वॉर्ड, मुंबई' }), { topic: 'drain', kind: 'गटार', title: 'मॅनहोलचं झाकण नाही' });
+  assert.equal(describe({ type: 'office', subject: 'BEST बसबाबत तक्रार: बस वेळेवर येत नाही, x' }).topic, 'bus');
+  assert.equal(describe({ type: 'office', subject: 'पाण्याबाबत तक्रार: जलवाहिनी फुटली, गळती, x' }).title, 'जलवाहिनी फुटली, गळती');
+  assert.equal(describe({ type: 'school', subject: '[चाचणी] मराठी भाषेबाबत तक्रार: xyz, मुंबई शहर' }).kind, 'शाळा'); assert.equal(describe({ type: 'shop', subject: 'काहीही' }).kind, 'दुकानाची पाटी');
 });

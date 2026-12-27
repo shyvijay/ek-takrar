@@ -6,7 +6,7 @@ import { SUPPLIERS, TOPICS, suppliersIn } from '../lib/topics.js';
 import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { supabase } from '../lib/supabase.js';
 import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
-import { REMIND_DAYS, TYPES, area, calendarUrl, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
+import { REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailUrl, isEmail, letter, localDate, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region';
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
@@ -126,6 +126,10 @@ export default function Portal() {
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
   const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: k === 'civic' ? new Intl.DateTimeFormat('en-CA').format(new Date()) : f.date, name: f.name } });
+  const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
+  // लक्ष द्यायच्या तक्रारी वर; साध्या कार्डांची संख्या विषम असेल तर शेवटचं पूर्ण रुंद
+  const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
+  const sorted = [...cases.filter(isHot), ...cases.filter((c) => !isHot(c))], filler = cases.filter((c) => !isHot(c)).length % 2 ? sorted.at(-1) : null;
   const typed = type !== 'office' || f.office === 'other'; // नाव हाताने लिहायचं की यादीतून आलं
   const current = cases.find((c) => c.id === s.id);
 
@@ -174,7 +178,7 @@ export default function Portal() {
       {reference(current)}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button></div>}</>,
   ];
 
-  const home = tab === 'new' && s.step === 0;
+  const home = tab === 'new' && s.step === 0, list = tab === 'mine' && cases.length > 0 && (!supabase || user), wide = home || list ? 'wrap wide' : 'wrap';
   // फोनचं back बटण: मुख्य पानाबाहेर असताना इतिहासात एकच जास्तीची नोंद ठेवतो. back दाबलं की ती निघते आणि "मागे" बटणासारखंच होतं.
   nav.current = { home, goBack };
   useEffect(() => {
@@ -190,20 +194,24 @@ export default function Portal() {
     <div className="top"><header className="wrap wide"><a className="brand" href="/" aria-label="एक तक्रार, मुख्य पान" onClick={(e) => { e.preventDefault(); goHome(); }}><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 6h44a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H33L19 58V46h-9a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z" fill="#fff" /><path d="M28 13h9l-1.6 16h-5.8z" fill="#c94a06" /><circle cx="32.5" cy="36.5" r="3.8" fill="#c94a06" /></svg>एक तक्रार</a><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
       {home && <section className="intro wrap wide"><h1><span>खड्डा, कचरा की इंग्रजी पाटी?</span> <span>एक तक्रार करा.</span></h1><p>विषय निवडा. विभाग आणि पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या Gmail मधून.</p></section>}</div>
     {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
-      <div className="topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} onClick={() => start('civic', k)}>{ICON[k]}<b>{t.name}</b></button>)}</div>
+      <div className="bento topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} className={`b-${k}`} onClick={() => start('civic', k)}>{ICON[k]}<span><b>{t.name}</b>{t.hint && <small>{t.hint}</small>}</span></button>)}
+        <button className="b-mine" onClick={() => show('mine')}>{ICON.mine}<span><b>माझ्या तक्रारी</b><small>{open.length ? `${mr(open.length)} चालू` : 'पाठपुरावा आणि आठवण'}</small></span></button></div>
       <h2 className="sub">मराठी भाषेबद्दल</h2>
-      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
+      <div className="bento tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>Gmail मधून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p></main>}
     {home && <section className="finale"><Scene /><div className="wrap wide"><Shop /></div></section>}
-    {!home && <main className="wrap">
+    {!home && <main className={wide}>
       <button className="back" onClick={goBack}><span aria-hidden="true">←</span> {tab === 'mine' || s.step === 4 || s.opened ? 'मुख्य पान' : 'मागे'}</button>
       {tab === 'new' ? <>{<div className="bar" role="progressbar" aria-label="प्रगती" aria-valuemin={0} aria-valuemax={4} aria-valuenow={s.step}><i style={{ width: `${s.step * 25}%` }} /></div>}{view[s.step]()}</>
         : <><h1>माझ्या तक्रारी</h1>
           {supabase && !user ? <><div className="acts"><button className="btn" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button></div>{err}</>
             : !cases.length ? <p className="soft">अजून एकही तक्रार नाही.</p>
-            : <div>{cases.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id); return <article className="item" key={c.id}>
-              <h2>{c.place}, {c.area}</h2>
+            : <div className="bento mine">
+              <div className="stat s-all"><b>{mr(cases.length)}</b>एकूण तक्रारी</div><div className="stat"><b>{mr(open.length)}</b>चालू</div><div className="stat s-done"><b>{mr(cases.length - open.length)}</b>निकाली</div>
+              <button className="s-new" onClick={goHome}><b>नवी तक्रार</b><span aria-hidden="true">+</span></button>
+              {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : c === filler ? ' full' : ''}${done ? ' done' : ''}`} key={c.id}>
+              <div className="what">{ICON[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
               {asks && <div className="ask"><b>हा मेल Gmail मधून पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => remove([c.id])}>नाही, नोंद काढा</button></div></div>}
               {!asks && <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? '#1f5a49' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>}
               <p className="soft">{asks ? 'नोंदवली' : 'पाठवली'}: {fmt(c.sent_at)}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
@@ -213,6 +221,6 @@ export default function Portal() {
           {user && <p className="soft">{user.email} · <button className="link soft" onClick={() => supabase.auth.signOut()}>लॉगआउट</button>{cases.length > 1 && <> · <button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
       <p className="soft" role="status">{note}</p>
     </main>}
-    <footer className={home ? 'wrap wide' : 'wrap'}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी.{!supabase && ' नमुना मोड: माहिती साठवली जात नाही.'} सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
+    <footer className={wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी.{!supabase && ' नमुना मोड: माहिती साठवली जात नाही.'} सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
   </>;
 }
