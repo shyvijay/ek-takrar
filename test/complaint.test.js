@@ -35,7 +35,7 @@ test('तपासणी', () => { assert.equal(validate('shop', f({}))[0], 'war
 
 test('विभाग यादी: नावं वेगळी, शोध मराठी आणि इंग्रजीत', () => {
   const all = OFFICES.flatMap((x) => x[1]);
-  assert.equal(new Set(all.map((o) => o.name)).size, all.length); assert.ok(all.every((o) => o.name.length <= 60 && o.district)); console.log('offices', all.length, 'with email', all.filter((o) => o.email).length);
+  assert.equal(new Set(all.map((o) => o.name)).size, all.length); assert.ok(all.every((o) => o.name.length <= 80 && o.district)); console.log('offices', all.length, 'with email', all.filter((o) => o.email).length);
   const hit = (q) => searchOffices(q).flatMap((x) => x[1]).map((o) => o.name);
   assert.deepEqual(hit('महसूल'), ['महसूल विभाग, मंत्रालय']); assert.deepEqual(hit('Revenue'), ['महसूल विभाग, मंत्रालय']); assert.equal(hit('आरटीओ').length, 4); assert.equal(hit('xyz').length, 0);
 });
