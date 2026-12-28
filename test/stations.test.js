@@ -22,3 +22,7 @@ test('शोधात जास्तीत जास्त चार स्थ�
   assert.equal(names('सोला')[0], 'सोलापूर स्थानक'); assert.equal(names('sola')[0], 'सोलापूर स्थानक'); assert.equal(names('लातूर')[0], 'लातूर स्थानक');
   assert.equal(names('दादर').filter((n) => n === 'दादर स्थानक').length, 1); assert.deepEqual(names(''), []); assert.deepEqual(names('डेक्कन क्वीन'), []);
 });
+test('जवळपास सारखी नावं मिसळत नाहीत', () => {
+  assert.deepEqual(['अजनी', 'अंजनी', 'सेलू', 'शेलू'].map((n) => go(n)[0]), ['नागपूर', 'रत्नागिरी', 'परभणी', 'रायगड']);
+  for (const s of STATIONS) assert.equal(searchStations(s.name)[0].name.replace(' स्थानक', ''), s.name);
+});

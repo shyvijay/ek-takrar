@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { searchStations, stationsNamed } from '../lib/stations.js';
 import { DISTRICT_LIST, MAX, WARD_LIST, cityList, findIn, firstFew, orgList } from '../lib/find.js';
 import { CITIES, REGIONS, searchOffices } from '../lib/state.js';
 import { WARDS } from '../lib/directory.js';
@@ -17,4 +18,8 @@ test('प्रत्येक जिल्हा, शहर आणि वॉर
 });
 test('ग्रामपंचायत आणि नगरपरिषद नेहमी दिसतात, न सापडलेलं कळतं', () => {
   assert.deepEqual(top(cityList('ठाणे'), 'शहापूर'), ['council', 'village']); assert.equal(findIn(DISTRICT_LIST, 'दिल्ली').none, true); assert.ok(top(orgList('bank', 'पुणे'), 'sbi').includes('sbi'));
+});
+test('शुद्धलेखनातला छोटा फरक चालतो', () => {
+  for (const [q, v] of [['पूणे', 'पुणे'], ['सोलापुर', 'सोलापूर'], ['नासिक', 'नाशिक'], ['ठाने', 'ठाणे'], ['मुम्बई', 'मुंबई'], ['जलगांव', 'जळगाव']]) assert.equal(top(DISTRICT_LIST, q)[0], v, q);
+  assert.equal(top(WARD_LIST, 'अन्धेरी')[0], 'K/East'); assert.equal(stationsNamed('सोलापुर स्टेशन')[0].org, 'sur'); assert.equal(searchStations('डोंबीवली')[0].name, 'डोंबिवली स्थानक'); assert.ok(searchOffices('पोलिस', 'पुणे').length);
 });
