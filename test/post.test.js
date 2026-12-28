@@ -14,7 +14,7 @@ test('सर्वात लांब ठिकाणासहही X च्य
   for (const [topic, t] of Object.entries(TOPICS)) for (const x of t.issues) assert.ok(size(postText('x', 'civic', f({ topic, issue: x.name, place: 'क'.repeat(90) }), 'a@mcgm.gov.in')) <= X_MAX);
 });
 test('फक्त खात्रीची खाती, Facebook वर X चा टॅग नाही', () => {
-  assert.deepEqual(['a@mcgm.gov.in', 'customercare@mahadiscom.in', 'x@adani.com', ''].map(handleFor), ['@mybmc', '@MSEDCL', '', '']);
+  assert.deepEqual(['a@mcgm.gov.in', 'customercare@mahadiscom.in', 'x@adani.com', ''].map((t) => handleFor(t)), ['@mybmc', '@MSEDCL', '', '']);
   assert.ok(!postText('facebook', 'civic', f(), 'a@mcgm.gov.in').includes('@'));
   assert.equal(new URL(xUrl('अ & ब\n#१')).searchParams.get('text'), 'अ & ब\n#१');
 });
