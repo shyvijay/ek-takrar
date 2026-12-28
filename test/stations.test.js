@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATIONS, stationsNamed } from '../lib/stations.js';
+import { STATIONS, searchStations, stationsNamed } from '../lib/stations.js';
 import { orgsFor } from '../lib/central.js';
 import { emptyForm, setStation } from '../lib/complaint.js';
 const go = (place, f = {}) => { const r = setStation({ ...emptyForm(), ...f }, place); return [r.region, r.org]; };
@@ -15,4 +15,10 @@ test('स्थानकावरून जिल्हा आणि विभ�
   assert.deepEqual(go('सोलापूर'), ['सोलापूर', 'sur']); assert.deepEqual(go('Solapur Junction'), ['सोलापूर', 'sur']); assert.deepEqual(go('उदगीर स्थानक', { region: 'पुणे', org: 'pa' }), ['लातूर', 'sc']);
   assert.deepEqual(go('अंधेरी रेल्वे स्टेशन'), ['मुंबई', 'bct']); assert.deepEqual(go('दादर'), ['मुंबई', '']); assert.deepEqual(go('दादर', { region: 'मुंबई', org: 'bct' }), ['मुंबई', 'bct']);
   assert.deepEqual(go('लातूर रो', { region: 'लातूर', org: 'sur', place: 'लातूर' }), ['लातूर', '']); assert.deepEqual(go('अनोळखी', { region: 'सोलापूर', org: 'sur' }), ['सोलापूर', 'sur']);
+});
+test('शोधात जास्तीत जास्त चार स्थानकं', () => {
+  const names = (q) => searchStations(q).map((s) => s.name);
+  for (const q of ['न', 'a', 'गाव', 'रोड']) assert.equal(names(q).length, 4);
+  assert.equal(names('सोला')[0], 'सोलापूर स्थानक'); assert.equal(names('sola')[0], 'सोलापूर स्थानक'); assert.equal(names('लातूर')[0], 'लातूर स्थानक');
+  assert.equal(names('दादर').filter((n) => n === 'दादर स्थानक').length, 1); assert.deepEqual(names(''), []); assert.deepEqual(names('डेक्कन क्वीन'), []);
 });

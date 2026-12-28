@@ -12,7 +12,7 @@ import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { firstOrg, isCentral, orgsFor } from '../lib/central.js';
-import { STATION_LIST, fullName, stationsNamed } from '../lib/stations.js';
+import { fullName, searchStations, stationsNamed } from '../lib/stations.js';
 import { setStation } from '../lib/complaint.js';
 import Post from './Post.jsx';
 import { postText } from '../lib/post.js';
@@ -243,7 +243,9 @@ export default function Portal() {
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
   const station = (v) => up({ form: setStation(f, v), subject: null, body: null });
-  const stationBox = type === 'rail' && <label>{m.place}<span className="soft">स्थानक निवडलं की जिल्हा आणि विभाग आपोआप येतो.</span><input id="place" list="stations" autoComplete="off" maxLength={90} value={f.place} onChange={(e) => station(e.target.value)} onBlur={() => { const [x] = stationsNamed(f.place); if (x && x.region === f.region) station(fullName(x)); }} /><datalist id="stations">{STATION_LIST.map(([n, d]) => <option key={n} value={n}>{d}</option>)}</datalist></label>;
+  const found = type === 'rail' ? searchStations(f.place) : [], chosen = found.some((x) => x.name === f.place);
+  const stationBox = type === 'rail' && <div className="picker"><label>{m.place}<span className="soft">स्थानक निवडलं की जिल्हा आणि विभाग आपोआप येतो.</span><input id="place" type="search" autoComplete="off" placeholder="शोधा: दादर, सोलापूर, Pune" maxLength={90} value={f.place} onChange={(e) => station(e.target.value)} /></label>
+    {f.place.trim() && !chosen && (found.length ? <div className="opts" role="group" aria-label="सुचवलेली स्थानकं">{found.map((x) => <button type="button" key={x.name} onClick={() => station(x.name)}>{x.name} <span className="soft">{x.region}</span></button>)}</div> : <p className="soft">हे नाव यादीत नाही. तसंच ठेवा आणि खाली जिल्हा निवडा.</p>)}</div>;
   const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), org: firstOrg(k, savedRegion()), topic, date: day(), name: f.name } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
   // लक्ष द्यायच्या तक्रारी वर
@@ -276,7 +278,7 @@ export default function Portal() {
       {f.office === 'other' && <label>कार्यालयाचा ईमेल (ऐच्छिक)<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
       </>}
       {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: '2026-01-01' }) && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
-      {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: '2026-01-01' }); e ? fail(e[1], e[0]) : go(2); }}>पुढे</button>{back(0)}</div></div></>,
+      {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: '2026-01-01' }); if (e) return fail(e[1], e[0]); const [x] = type === 'rail' ? stationsNamed(f.place) : []; go(2, x?.region === f.region ? { form: setStation(f, fullName(x)) } : {}); }}>पुढे</button>{back(0)}</div></div></>,
     () => <>{h2('थोडी अधिक माहिती')}<form className="form flow" onSubmit={(e) => { e.preventDefault(); const x = validate(type, f); x ? fail(x[1], x[0]) : f.name.trim() ? go(3) : fail('कृपया तुमचं नाव लिहा.', 'name'); }}>
       <DateField key={type + f.topic} value={f.date} onChange={(d) => up({ form: { ...f, date: d }, subject: null, body: null })} />
       <div className="field" role="group" aria-label="फोटो"><b>फोटो <span className="soft">(ऐच्छिक)</span></b>
