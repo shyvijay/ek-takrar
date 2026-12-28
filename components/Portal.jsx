@@ -12,6 +12,8 @@ import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { firstOrg, isCentral, orgsFor } from '../lib/central.js';
+import { STATION_LIST, fullName, stationsNamed } from '../lib/stations.js';
+import { setStation } from '../lib/complaint.js';
 import Post from './Post.jsx';
 import { postText } from '../lib/post.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
@@ -240,6 +242,8 @@ export default function Portal() {
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
+  const station = (v) => up({ form: setStation(f, v), subject: null, body: null });
+  const stationBox = type === 'rail' && <label>{m.place}<span className="soft">स्थानक निवडलं की जिल्हा आणि विभाग आपोआप येतो.</span><input id="place" list="stations" autoComplete="off" maxLength={90} value={f.place} onChange={(e) => station(e.target.value)} onBlur={() => { const [x] = stationsNamed(f.place); if (x && x.region === f.region) station(fullName(x)); }} /><datalist id="stations">{STATION_LIST.map(([n, d]) => <option key={n} value={n}>{d}</option>)}</datalist></label>;
   const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), org: firstOrg(k, savedRegion()), topic, date: day(), name: f.name } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
   // लक्ष द्यायच्या तक्रारी वर
@@ -253,12 +257,13 @@ export default function Portal() {
     () => null,
     () => <><div className={`kind t-${type}`}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
       <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => up({ form: { ...f, issue: x }, subject: null, body: null })}>{x}</button>)}</div>
+      {stationBox}
       <label>जिल्हा<select id="region" value={f.region} onChange={(e) => { try { localStorage.setItem(REGION, e.target.value); } catch {} move({ region: e.target.value }); }}><option value="">निवडा</option>{REGIONS.map((x) => <option key={x} value={x}>{x === MUMBAI ? 'मुंबई (शहर आणि उपनगर)' : x}</option>)}</select></label>
       {f.region && <>
       {isCentral(type) && type !== 'post' && (([near, rest]) => <label>{m.org}<select id="org" value={f.org} onChange={set('org')}><option value="">निवडा</option>{near.map(([v, t]) => <option key={v} value={v}>{t}</option>)}{rest.length > 0 && <optgroup label="इतर विभाग">{rest.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>}</select></label>)(orgsFor(type, f.region))}
       {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">{f.region === MUMBAI ? 'BMC वॉर्ड' : 'महापालिका, नगरपरिषद किंवा ग्रामपंचायत'}</option></select></label>}
       {type === 'office' && f.body === 'state' && <OfficePicker key={f.region} region={f.region} value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
-      {typed && type !== 'civic' && !usesBody(type, f) && placeBox}
+      {typed && type !== 'civic' && type !== 'rail' && !usesBody(type, f) && placeBox}
       {usesBody(type, f) && <label>शहर किंवा गाव<select id="city" value={f.city} onChange={(e) => move({ city: e.target.value, town: '' })}><option value="">निवडा</option>{CITIES.filter((c) => c.district === f.region).map((c) => <option key={c.name} value={c.name}>{c.name} महानगरपालिका</option>)}<option value={COUNCIL}>नगरपरिषद किंवा नगरपंचायत</option><option value={VILLAGE}>ग्रामपंचायत (गाव)</option></select></label>}
       {usesBody(type, f) && isTown(f) && <label>{f.city === VILLAGE ? 'गावाचं नाव' : 'शहराचं नाव'}<input id="town" maxLength={30} value={f.town} onChange={(e) => move({ town: e.target.value })} /></label>}
       {f.topic === 'bus' && f.region === MUMBAI && <label>बस कोणाची?{sel('busOp', [['best', 'BEST'], ['st', 'एसटी']])}</label>}
