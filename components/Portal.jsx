@@ -11,6 +11,8 @@ import { stamp, toFile, toPng } from '../lib/photo.js';
 import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
+import Post from './Post.jsx';
+import { postText } from '../lib/post.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
@@ -20,7 +22,8 @@ import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, f
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
-const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null, photo: null, sign: false, full: false, up: null });
+const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null, photo: null, sign: false, full: false, up: null, via: 'mail' });
+const VIA = [['mail', 'ईमेल'], ['x', 'X (Twitter)'], ['facebook', 'Facebook']];
 const SITE = 'https://ek-takrar.vercel.app';
 /** नाव किंवा ठिकाण कधीही जात नाही, फक्त विषय */
 const shareUrl = (kind) => `https://wa.me/?text=${encodeURIComponent(`${kind ? `मी ‘${kind}’ या विषयावर तक्रार पाठवली. तुमच्या भागात अडचण असेल तर तुम्हीही करा.` : 'खड्डा, कचरा, वीज, पाणी की इंग्रजी पाटी? विषय निवडा, तक्रार मेल तयार मिळतो.'}\n\nएक तक्रार: ${SITE}`)}`;
@@ -129,6 +132,7 @@ export default function Portal() {
   const subject = s.subject ?? auto?.subject, body = s.body ?? auto?.body;
   const to = !r ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
   const mail = { to, cc: live && r ? r.cc : '', subject: live ? subject : `[चाचणी] ${subject}`, body };
+  const post = r && s.step === 3 ? `${postText(s.via, type, f, live ? r.to : '')}${live ? '' : '\n[चाचणी]'}` : '';
   const mailHref = (x) => (dev.phone ? mailtoUrl(x) : gmailUrl(x)), tab_ = dev.phone ? {} : out;
   // छापील माहिती फॉर्मप्रमाणेच राहावी म्हणून ठिकाण किंवा विषय बदलला की फोटोवर पुन्हा छापतो
   const info = type ? { title: f.issue || meta(type, f).name, where: [f.place, area(type, f)].filter(Boolean).join(', '), name: s.sign ? f.name.trim() : '' } : {};
@@ -137,12 +141,13 @@ export default function Portal() {
     let gone = false; stamp(s.photo.raw, { ...info, at: s.photo.at, gps: s.photo.gps }).then((u) => { if (!gone) setPic(u); }, () => { if (!gone) setNote('फोटोवर माहिती छापता आली नाही. पुन्हा काढा.'); });
     return () => { gone = true; };
   }, [s.photo, info.title, info.where, info.name]);
+  const social = !s.opened && s.via !== 'mail' && !!s.via; // जाहीर पोस्टसाठी फोटो सर्व्हरवर लागत नाही
   const [sending, setSending] = useState(''); // फोटो अपलोड: '' | 'busy' | 'fail'
   const [photos, setPhotos] = useState({}); // तक्रार id → { path, key }; key असल्यामुळे वापरकर्ता स्वतः फोटो काढू शकतो
   const uploaded = useRef(''); // कुठला फोटो अपलोड झाला. ठिकाण किंवा नाव बदललं तर पुन्हा लागतो.
   const forget = (x) => x && removePhoto(x).catch(() => {});
   useEffect(() => { // मेलच्या पानावर येताच अपलोड, म्हणजे बटण दाबल्यावर थांबावं लागत नाही
-    if (!canUpload || s.step !== 3 || s.opened || !pic || (f.link && uploaded.current === pic)) return;
+    if (!canUpload || s.step !== 3 || social || s.opened || !pic || (f.link && uploaded.current === pic)) return;
     let gone = false; setSending('busy');
     const t = setTimeout(async () => {
       try {
@@ -152,7 +157,7 @@ export default function Portal() {
       } catch { if (!gone) setSending('fail'); }
     }, 300);
     return () => { gone = true; clearTimeout(t); };
-  }, [s.step, s.opened, pic]);
+  }, [s.step, s.opened, pic, social]);
   const waiting = canUpload && !!pic && sending === 'busy', attach = !!pic && !f.link; // attach: अपलोड जमलं नाही, फोटो हाताने जोडायचा
   const png = useRef(null); // आधीच तयार ठेवतो; टॅपनंतर उशीर झाला तर iPhone कॉपी करू देत नाही
   useEffect(() => { png.current = null; if (pic && dev.ios) toPng(pic).then((b) => { png.current = b; }, () => {}); }, [pic, dev.ios]);
@@ -188,7 +193,7 @@ export default function Portal() {
   function openMail(e) { if (!isEmail(to)) { e?.preventDefault(); fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return false; } up({ opened: true }); save(); return true; }
   function savePic() { // फक्त Android आणि कॉम्प्युटर. iPhone वर हा मार्ग भरवशाचा नाही.
     const file = toFile(pic), a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
-    setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
+    setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : social ? 'फोटो जतन झाला. आता तो पोस्टमध्ये जोडा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
   }
   /** iPhone: फोटो क्लिपबोर्डवर, मग पत्त्यासह भरलेला मेल. तिथे फक्त Paste करायचं. */
   async function pasteMail() {
@@ -234,7 +239,7 @@ export default function Portal() {
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
-  const start = (k, topic = '') => go(1, { type: k, subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: day(), name: f.name } });
+  const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: day(), name: f.name } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
   // लक्ष द्यायच्या तक्रारी वर
   const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
@@ -277,7 +282,9 @@ export default function Portal() {
       <label>तुमचं नाव<span className="soft">पत्राच्या शेवटी येईल.</span><input id="name" maxLength={60} autoComplete="name" value={f.name} onChange={set('name')} /></label>
       {hasDb && !user && <div className="opt"><b>नोंद सगळीकडे दिसायला हवी?</b><p>लॉगिन केलं तर तक्रार दुसऱ्या फोनवरही दिसते. लॉगिन ऐच्छिक आहे. तुमचा Gmail आम्ही वाचत नाही.</p>{signIn}</div>}
       {err}<div className="acts stick"><button className="btn">पुढे</button><button type="button" className="link" onClick={() => go(1)}>मागे</button></div></form></>,
-    () => <>{h2('मेल तयार आहे')}<div className="form flow">
+    () => <>{h2(social ? 'पोस्ट तयार आहे' : 'मेल तयार आहे')}<div className="form flow">
+      {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via ?? 'mail') === k} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
+      {social ? <Post key={s.via + post} via={s.via} auto={post} to={r.to} pic={pic} ios={dev.ios} onSave={savePic} back={back(2)} /> : <>
       <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
@@ -291,7 +298,7 @@ export default function Portal() {
         : <div className="ask stick"><b>मेलमध्ये ‘पाठवा’ दाबलं का?</b>{note && <p role="status">{note}</p>}<div className="acts"><button className="btn" id="sent" disabled={busy} onClick={markSent}>हो, पाठवला</button><button className="link" disabled={busy} onClick={notSent}>नाही</button><a className="link" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>मेल पुन्हा उघडा</a></div>
           {attach && (dev.ios ? <p className="help">मेलमध्ये मजकुरावर बोट दाबून ठेवा आणि <b>Paste</b> निवडा. फोटो आला नाही? {dev.share && <><button className="link" onClick={shareMail}>फोटो शेअर करा</button> आणि Gmail निवडा, किंवा </>}वरच्या फोटोवर बोट दाबून जतन करा.</p>
             : <p className="help">फोटो जोडला ना? नसेल तर <button className="link" onClick={savePic}>फोटो जतन करा</button> आणि मेलमध्ये जोडा.</p>)}
-          {dev.phone && <p className="help">मेल उघडला नाही? {dev.ios && <><a href={gmailAppUrl(mail)}>Gmail ॲप उघडा</a> किंवा </>}<button className="link" onClick={() => copyText(mail)}>मजकूर कॉपी करा</button> आणि <span className="to">{to}</span> वर पाठवा.</p>}</div>}</div></>,
+          {dev.phone && <p className="help">मेल उघडला नाही? {dev.ios && <><a href={gmailAppUrl(mail)}>Gmail ॲप उघडा</a> किंवा </>}<button className="link" onClick={() => copyText(mail)}>मजकूर कॉपी करा</button> आणि <span className="to">{to}</span> वर पाठवा.</p>}</div>}</>}</div></>,
     () => <><div className="won"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#1f5a49" /><path d="m20 37 11 11 22-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>{h2('तक्रार पाठवली!')}<p>पहिलं पाऊल तुम्ही उचललं. आता पाठपुरावा करूया.</p></div>{current && <div className="form">
       <div><p>उत्तर आलं का ते विसरू नये, म्हणून Google Calendar मध्ये आठवण ठेवा.</p><div className="acts" style={{ marginTop: 12 }}>{calendar(current, 'btn')}</div></div>
       {portalFor(current) && <div><p>तक्रार क्रमांक हवा असेल तर सरकारी पोर्टलवरही नोंदवा.</p>{testNote(current)}{portal(current)}</div>}
@@ -340,7 +347,7 @@ export default function Portal() {
             </article>; })}</div>}
           {hasDb && !user && <div className="opt"><b>आधी लॉगिन करून तक्रार पाठवली होती?</b><p>लॉगिन केल्यावर ती इथे दिसेल.{locals.length > 0 && ' इथल्या नोंदी मात्र फक्त या ब्राउझरमध्ये आहेत.'}</p>{signIn}{err}</div>}
           {(user || cases.length > 1) && <p className="soft">{user && <>{user.email} · <button className="link soft" onClick={() => db().then((s) => s.auth.signOut())}>लॉगआउट</button></>}{cases.length > 1 && <>{user && ' · '}<button className="link soft" onClick={() => remove(cases.map((c) => c.id))}>सर्व नोंदी काढा</button></>}</p>}</>}
-      <p className="soft" role="status">{tab === 'new' && s.step === 3 && (s.opened || attach) ? '' : note}</p>
+      <p className="soft" role="status">{tab === 'new' && s.step === 3 && !social && (s.opened || attach) ? '' : note}</p>
     </main>}
     {cam && <Camera title={info.title} where={info.where} onShot={setPhoto} onClose={() => setCam(false)} />}
     <footer className={tabs ? `${wide} tabbed` : wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी. सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
