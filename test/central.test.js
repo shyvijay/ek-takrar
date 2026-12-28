@@ -30,7 +30,8 @@ test('जतन नोंदीवरून प्रकार, पोर्ट�
 });
 test('X पोस्ट मर्यादेत आणि टॅगसह', () => {
   for (const [t, m] of Object.entries(CENTRAL_TYPES)) for (const [org] of orgsFor(t).flat()) for (const i of m.issues) assert.ok(size(postText('x', t, f({ org, issue: i.name, place: 'क'.repeat(90) }))) <= X_MAX);
-  assert.ok(postText('x', 'rail', f({ org: 'bct', issue: 'x' })).endsWith('@WesternRly'));
+  assert.ok(postText('x', 'rail', f({ org: 'bct', issue: 'x' })).endsWith('\n@WesternRly @drmbct'));
+  for (const [org, name] of orgsFor('rail', 'सोलापूर').flat()) { const { x } = route('rail', f({ org })); assert.match(x, /^@\w{4,15}( @\w{4,15})?$/, name); if (!['kr', 'nag'].includes(org)) assert.equal(x.split(' ').length, 2, name); }
 });
 test('रेल्वे विभाग जिल्ह्यानुसार', () => {
   const ids = (r) => orgsFor('rail', r).map((l) => l.map((x) => x[0]));
