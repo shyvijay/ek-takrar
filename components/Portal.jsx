@@ -13,17 +13,16 @@ import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { firstOrg, isCentral } from '../lib/central.js';
 import { anyWording } from '../lib/wording.js';
-import Finder, { More } from './Finder.jsx';
+import Finder, { More, Picked } from './Finder.jsx';
 import { DISTRICT_LIST, WARD_LIST, cityList, firstFew, orgList } from '../lib/find.js';
 import { fullName, searchStations, stationsNamed } from '../lib/stations.js';
-import { setStation } from '../lib/complaint.js';
 import Post from './Post.jsx';
 import { postText } from '../lib/post.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
 import { COLLECTORS, CHECKED } from '../lib/directory.js';
-import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
+import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, setStation, usesBody, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
@@ -37,7 +36,7 @@ const out = { target: '_blank', rel: 'noopener noreferrer' };
 
 function OfficePicker({ value, region, onPick }) {
   const [q, setQ] = useState('');
-  if (value) return <div className="picked"><span className="soft">कार्यालय</span><b>{value === 'other' ? 'यादीत नाही' : value}</b><button className="link" onClick={() => { setQ(''); onPick(''); }}>बदला</button></div>;
+  if (value) return <Picked label="कार्यालय" value={value === 'other' ? 'यादीत नाही' : value} onChange={() => { setQ(''); onPick(''); }} />;
   const { shown: found, more } = firstFew(searchOffices(q, region));
   return <div className="picker"><label>कार्यालय<input id="office" type="search" autoComplete="off" placeholder={region === MUMBAI ? 'शोधा: महसूल, RTO, तहसील' : 'शोधा: महसूल, पोलीस, जिल्हा परिषद'} value={q} onChange={(e) => setQ(e.target.value)} /></label>
     <div className="opts" role="group" aria-label="कार्यालयांची यादी">{found.map(([g, l]) => <div key={g}><p>{g}</p>{l.map((o) => <button key={o.name} onClick={() => onPick(o.name)}>{o.name.replace(', मंत्रालय', '')}</button>)}</div>)}{!found.length && <p>या नावाचं कार्यालय यादीत नाही.</p>}</div><More n={more} />
@@ -97,7 +96,9 @@ export default function Portal() {
     unmark(); setError(msg); const el = id && document.getElementById(id); setMarked(!!el); if (!el) return;
     (el.closest('label') ?? el).dataset.err = msg; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' });
   };
-  const set = (k) => (e) => up({ form: { ...f, [k]: e.target.value }, subject: null, body: null });
+  // फॉर्म बदलला की मजकूर पुन्हा तयार होतो
+  const refill = (form) => up({ form, subject: null, body: null }), edit = (p) => refill({ ...f, ...p });
+  const set = (k) => (e) => edit({ [k]: e.target.value });
 
   useEffect(() => { // लॉगिनसाठी Google कडे जाऊन परत आल्यावर मसुदा पुन्हा भरतो
     try { const d = JSON.parse(sessionStorage.getItem(DRAFT)); if (d) { setS({ ...d.s, form: { ...emptyForm(), ...d.s.form } }); setTab(d.tab); sessionStorage.removeItem(DRAFT); } } catch {}
@@ -133,7 +134,7 @@ export default function Portal() {
   }
 
   const live = !test;
-  const move = (change) => up({ form: relocate(type, f, change), subject: null, body: null });
+  const move = (change) => refill(relocate(type, f, change));
   const r = type && f.region && route(type, f), auto = r && letter(type, f);
   const subject = s.subject ?? auto?.subject, body = s.body ?? auto?.body;
   const to = !r ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
@@ -173,9 +174,9 @@ export default function Portal() {
 
   const copyText = (c) => copy(`${c.subject}\n\n${c.body}`);
   const copy = (text) => navigator.clipboard.writeText(text).then(() => setNote('मजकूर कॉपी झाला.'), () => setNote('कॉपी झालं नाही. मजकूर निवडून कॉपी करा.'));
-  const setPend = (fn) => setPending((l) => { const n = fn(l); try { localStorage.setItem(PENDING, JSON.stringify(n)); } catch {} return n; });
-  const keepLocal = (fn) => setLocals((l) => { const n = fn(l); try { localStorage.setItem(LOCAL, JSON.stringify(n)); } catch {} return n; });
-  const keepPhotos = (fn) => setPhotos((o) => { const n = fn(o); try { localStorage.setItem(PHOTOS, JSON.stringify(n)); } catch {} return n; });
+  /** state बदलतो आणि याच ब्राउझरमध्ये जतनही करतो */
+  const keep = (key, setter) => (fn) => setter((o) => { const n = fn(o); try { localStorage.setItem(key, JSON.stringify(n)); } catch {} return n; });
+  const setPend = keep(PENDING, setPending), keepLocal = keep(LOCAL, setLocals), keepPhotos = keep(PHOTOS, setPhotos);
   async function dropPhoto(id) {
     try { await removePhoto(photos[id]); } catch { return setNote('फोटो काढता आला नाही. पुन्हा प्रयत्न करा.'); }
     keepPhotos(({ [id]: _, ...rest }) => rest); setNote('फोटो काढला. मेलमधली लिंक साधारण तासाभरात बंद होईल.');
@@ -196,20 +197,22 @@ export default function Portal() {
       return saved.id;
     })().catch(() => { setError('नोंद जतन झाली नाही. इंटरनेट तपासा.'); return null; }).finally(() => { saving.current = null; }));
   }
-  function openMail(e) { if (!isEmail(to)) { e?.preventDefault(); fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return false; } up({ opened: true }); save(); return true; }
+  /** पत्ता चुकीचा असेल तर रकान्यापाशी सांगतो */
+  const badTo = () => { if (isEmail(to)) return false; fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return true; };
+  function openMail(e) { if (badTo()) { e?.preventDefault(); return false; } up({ opened: true }); save(); return true; }
   function savePic() { // फक्त Android आणि कॉम्प्युटर. iPhone वर हा मार्ग भरवशाचा नाही.
     const file = toFile(pic), a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : social ? 'फोटो जतन झाला. आता तो पोस्टमध्ये जोडा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
   }
   /** iPhone: फोटो क्लिपबोर्डवर, मग पत्त्यासह भरलेला मेल. तिथे फक्त Paste करायचं. */
   async function pasteMail() {
-    if (!isEmail(to)) return fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId);
+    if (badTo()) return;
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.current ?? toPng(pic) })]); }
     catch { return setNote('फोटो कॉपी झाला नाही. ‘शेअर करा’ वापरून बघा.'); }
     up({ opened: true }); save(); location.href = mailtoUrl(mail);
   }
   async function shareMail() {
-    if (!isEmail(to)) return fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId);
+    if (badTo()) return;
     navigator.clipboard?.writeText([to, mail.cc].filter(Boolean).join(', ')).catch(() => {}); // share च्या आधी, नाहीतर परवानगी जाते
     try { await navigator.share({ files: [toFile(pic)], title: mail.subject, text: body }); up({ opened: true }); save(); }
     catch (e) { if (e.name !== 'AbortError') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.'); }
@@ -245,7 +248,7 @@ export default function Portal() {
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
-  const station = (v) => up({ form: setStation(f, v), subject: null, body: null });
+  const station = (v) => refill(setStation(f, v));
   const found = type === 'rail' ? searchStations(f.place) : [], chosen = found.some((x) => x.name === f.place);
   const stationBox = type === 'rail' && <div className="picker"><label>{m.place}<span className="soft">स्थानक निवडलं की जिल्हा आणि विभाग आपोआप येतो.</span><input id="place" type="search" autoComplete="off" placeholder="शोधा: दादर, सोलापूर, Pune" maxLength={90} value={f.place} onChange={(e) => station(e.target.value)} /></label>
     {f.place.trim() && !chosen && (found.length ? <div className="opts" role="group" aria-label="सुचवलेली स्थानकं">{found.map((x) => <button type="button" key={x.name} onClick={() => station(x.name)}>{x.name} <span className="soft">{x.region}</span></button>)}</div> : <p className="soft">हे नाव यादीत नाही. तसंच ठेवा आणि खाली जिल्हा निवडा.</p>)}</div>;
@@ -256,18 +259,19 @@ export default function Portal() {
   const sorted = [...cases.filter(isHot), ...cases.filter((c) => !isHot(c))];
   const typed = type !== 'office' || f.office === 'other'; // नाव हाताने लिहायचं की यादीतून आलं
   const current = cases.find((c) => c.id === s.id), asked = tab === 'mine' && cases.find((c) => c.id === rti);
+  const mailBtn = <a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a>;
   const share = (kind) => <a className="btn alt" href={shareUrl(kind)} {...out}>WhatsApp वर मित्राला पाठवा</a>;
 
   const view = [
     () => null,
     () => <><div className={`kind t-${type}`}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
-      <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => up({ form: { ...f, issue: x }, subject: null, body: null })}>{x}</button>)}</div>
+      <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => edit({ issue: x })}>{x}</button>)}</div>
       {stationBox}
       <Finder id="region" label="जिल्हा" list={DISTRICT_LIST} value={f.region} placeholder="शोधा: नाशिक, Satara" onPick={(v) => { try { localStorage.setItem(REGION, v); } catch {} move({ region: v }); }} />
       {f.region && <>
-      {isCentral(type) && type !== 'post' && <Finder id="org" label={m.org} list={orgList(type, f.region)} value={f.org} placeholder={type === 'bank' ? 'शोधा: SBI, Canara' : 'शोधा: पुणे विभाग, Konkan'} onPick={(v) => up({ form: { ...f, org: v }, subject: null, body: null })} />}
-      {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">{f.region === MUMBAI ? 'BMC वॉर्ड' : 'महापालिका, नगरपरिषद किंवा ग्रामपंचायत'}</option></select></label>}
-      {type === 'office' && f.body === 'state' && <OfficePicker key={f.region} region={f.region} value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
+      {isCentral(type) && type !== 'post' && <Finder id="org" label={m.org} list={orgList(type, f.region)} value={f.org} placeholder={type === 'bank' ? 'शोधा: SBI, Canara' : 'शोधा: पुणे विभाग, Konkan'} onPick={(v) => edit({ org: v })} />}
+      {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => refill(pickBody(f, e.target.value))}><option value="state">राज्य सरकार</option><option value="local">{f.region === MUMBAI ? 'BMC वॉर्ड' : 'महापालिका, नगरपरिषद किंवा ग्रामपंचायत'}</option></select></label>}
+      {type === 'office' && f.body === 'state' && <OfficePicker key={f.region} region={f.region} value={f.office} onPick={(n) => refill(pickOffice(f, n))} />}
       {typed && type !== 'civic' && type !== 'rail' && !usesBody(type, f) && placeBox}
       {usesBody(type, f) && <Finder id="city" label="शहर किंवा गाव" list={cityList(f.region)} value={f.city} placeholder="शोधा: कल्याण, Bhiwandi" onPick={(v) => move({ city: v, town: '' })} />}
       {usesBody(type, f) && isTown(f) && <label>{f.city === VILLAGE ? 'गावाचं नाव' : 'शहराचं नाव'}<input id="town" maxLength={30} value={f.town} onChange={(e) => move({ town: e.target.value })} /></label>}
@@ -283,7 +287,7 @@ export default function Portal() {
       {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: '2026-01-01' }) && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
       {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: '2026-01-01' }); if (e) return fail(e[1], e[0]); const [x] = type === 'rail' ? stationsNamed(f.place) : []; go(2, x?.region === f.region ? { form: setStation(f, fullName(x)) } : {}); }}>पुढे</button>{back(0)}</div></div></>,
     () => <>{h2('थोडी अधिक माहिती')}<form className="form flow" onSubmit={(e) => { e.preventDefault(); const x = validate(type, f); x ? fail(x[1], x[0]) : f.name.trim() ? go(3) : fail('कृपया तुमचं नाव लिहा.', 'name'); }}>
-      <DateField key={type + f.topic} value={f.date} onChange={(d) => up({ form: { ...f, date: d }, subject: null, body: null })} />
+      <DateField key={type + f.topic} value={f.date} onChange={(d) => edit({ date: d })} />
       <div className="field" role="group" aria-label="फोटो"><b>फोटो <span className="soft">(ऐच्छिक)</span></b>
         {s.photo ? <><img className="shot" src={pic || s.photo.raw} alt="माहिती छापलेला फोटो" /><div className="acts"><button type="button" className="link" onClick={() => setCam(true)}>पुन्हा काढा</button><button type="button" className="link" onClick={() => setPhoto(null)}>काढून टाका</button></div><label className="ck"><input type="checkbox" checked={s.sign} onChange={(e) => up({ sign: e.target.checked })} /><span>फोटोवर माझं नावही छापा</span></label></>
           : <><button type="button" className="btn alt snap" id="camera" onClick={() => setCam(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 7 7.5H4A1.5 1.5 0 0 0 2.500 9v9.500A1.500 1.500 0 0 0 4 20h16a1.500 1.500 0 0 0 1.500-1.500V9A1.500 1.500 0 0 0 20 7.500h-3L15.500 5z" /><circle cx="12" cy="13.500" r="3.700" /></svg>कॅमेरा उघडा</button><span className="soft">तारीख, वेळ आणि ठिकाण फोटोवर छापलं जाईल.{canUpload && ' मेलमध्ये फोटोची लिंक जाते; लिंक असलेला कोणीही तो बघू शकतो.'} लोकांचे चेहरे टाळा.</span></>}</div>
@@ -306,8 +310,8 @@ export default function Portal() {
         <label>मजकूर<textarea id="text" rows={14} maxLength={3500} value={body} onChange={(e) => up({ body: e.target.value })} /></label></div></details>}
       {live && !s.opened && <p>हा मेल थेट या कार्यालयाला जाईल. माहिती खरी आहे याची खात्री करा.</p>}
       {err}{!s.opened && waiting ? <div className="acts stick"><button className="btn" disabled>फोटो अपलोड होतोय…</button>{back(2)}</div>
-        : !s.opened && attach ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : dev.ios ? 'मेल उघडला की मजकुरावर बोट दाबून ठेवा आणि Paste निवडा. फोटो तिथे येईल.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : dev.ios ? <><button className="btn" id="paste" onClick={pasteMail}>फोटो कॉपी करून मेल उघडा</button>{dev.share && <button className="link" id="share" onClick={shareMail}>शेअर करा</button>}</> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a></>}</div>
-        : !s.opened ? <div className="acts stick"><a className="btn" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>{dev.phone ? 'मेल उघडा' : 'Gmail मध्ये उघडा'}</a><button className="link" onClick={() => { if (openMail()) copyText(mail); }}>कॉपी करा</button>{back(2)}</div>
+        : !s.opened && attach ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : dev.ios ? 'मेल उघडला की मजकुरावर बोट दाबून ठेवा आणि Paste निवडा. फोटो तिथे येईल.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : dev.ios ? <><button className="btn" id="paste" onClick={pasteMail}>फोटो कॉपी करून मेल उघडा</button>{dev.share && <button className="link" id="share" onClick={shareMail}>शेअर करा</button>}</> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button>{mailBtn}</>}</div>
+        : !s.opened ? <div className="acts stick">{mailBtn}<button className="link" onClick={() => { if (openMail()) copyText(mail); }}>कॉपी करा</button>{back(2)}</div>
         : <div className="ask stick"><b>मेलमध्ये ‘पाठवा’ दाबलं का?</b>{note && <p role="status">{note}</p>}<div className="acts"><button className="btn" id="sent" disabled={busy} onClick={markSent}>हो, पाठवला</button><button className="link" disabled={busy} onClick={notSent}>नाही</button><a className="link" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>मेल पुन्हा उघडा</a></div>
           {attach && (dev.ios ? <p className="help">मेलमध्ये मजकुरावर बोट दाबून ठेवा आणि <b>Paste</b> निवडा. फोटो आला नाही? {dev.share && <><button className="link" onClick={shareMail}>फोटो शेअर करा</button> आणि Gmail निवडा, किंवा </>}वरच्या फोटोवर बोट दाबून जतन करा.</p>
             : <p className="help">फोटो जोडला ना? नसेल तर <button className="link" onClick={savePic}>फोटो जतन करा</button> आणि मेलमध्ये जोडा.</p>)}
