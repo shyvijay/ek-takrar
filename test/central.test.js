@@ -34,7 +34,9 @@ test('X पोस्ट मर्यादेत आणि टॅगसह', () 
 });
 test('रेल्वे विभाग जिल्ह्यानुसार', () => {
   const ids = (r) => orgsFor('rail', r).map((l) => l.map((x) => x[0]));
-  assert.deepEqual(ids('मुंबई'), [['bb', 'bct'], []]); assert.ok(REGIONS.every((r) => ids(r)[0].length)); assert.equal(ids('सोलापूर').flat().length, 9);
+  assert.deepEqual(ids('मुंबई'), [['bb', 'bct'], []]); assert.ok(REGIONS.every((r) => ids(r)[0].length)); assert.equal(ids('सोलापूर').flat().length, 11);
+  assert.deepEqual([ids('लातूर')[0], ids('नाशिक')[0], ids('नांदेड')[0]], [['sur', 'sc'], ['bsl', 'ned', 'bb', 'pa'], ['ned', 'hyb']]);
+  assert.match(orgsFor('rail', 'लातूर')[0][1][1], /सिकंदराबाद विभाग \(.*उदगीर/); assert.equal(route('rail', f({ org: 'sc' })).label, 'दक्षिण मध्य रेल्वे, सिकंदराबाद विभाग');
   assert.equal(relocate('rail', f({ org: 'sur' }), { region: 'मुंबई' }).org, ''); assert.equal(relocate('rail', f(), { region: 'सोलापूर' }).org, 'sur');
   assert.equal(relocate('bank', f({ org: 'sbi' }), { region: 'पुणे' }).org, 'sbi');
 });
