@@ -12,6 +12,7 @@ import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
 import { firstOrg, isCentral, orgsFor } from '../lib/central.js';
+import { anyWording } from '../lib/wording.js';
 import { fullName, searchStations, stationsNamed } from '../lib/stations.js';
 import { setStation } from '../lib/complaint.js';
 import Post from './Post.jsx';
@@ -246,7 +247,7 @@ export default function Portal() {
   const found = type === 'rail' ? searchStations(f.place) : [], chosen = found.some((x) => x.name === f.place);
   const stationBox = type === 'rail' && <div className="picker"><label>{m.place}<span className="soft">स्थानक निवडलं की जिल्हा आणि विभाग आपोआप येतो.</span><input id="place" type="search" autoComplete="off" placeholder="शोधा: दादर, सोलापूर, Pune" maxLength={90} value={f.place} onChange={(e) => station(e.target.value)} /></label>
     {f.place.trim() && !chosen && (found.length ? <div className="opts" role="group" aria-label="सुचवलेली स्थानकं">{found.map((x) => <button type="button" key={x.name} onClick={() => station(x.name)}>{x.name} <span className="soft">{x.region}</span></button>)}</div> : <p className="soft">हे नाव यादीत नाही. तसंच ठेवा आणि खाली जिल्हा निवडा.</p>)}</div>;
-  const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), org: firstOrg(k, savedRegion()), topic, date: day(), name: f.name } });
+  const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), org: firstOrg(k, savedRegion()), topic, date: day(), name: f.name, v: anyWording() } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
   // लक्ष द्यायच्या तक्रारी वर
   const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
@@ -298,6 +299,7 @@ export default function Portal() {
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
       <div className={s.full ? 'paper' : 'paper short'}><b>{subject}</b><div>{body}</div>{!s.full && <button className="link" onClick={() => up({ full: true })}>पूर्ण पत्र बघा</button>}</div>
+      {!s.opened && s.subject === null && s.body === null && <button type="button" className="link" id="reword" onClick={() => up({ form: { ...f, v: anyWording() }, full: true })}>वेगळ्या शब्दांत लिहा</button>}
       {!s.opened && <details><summary>मजकूर बदला</summary><div className="form"><label>विषय<input id="subject" maxLength={250} value={subject} onChange={(e) => up({ subject: e.target.value })} /></label>
         <label>मजकूर<textarea id="text" rows={14} maxLength={3500} value={body} onChange={(e) => up({ body: e.target.value })} /></label></div></details>}
       {live && !s.opened && <p>हा मेल थेट या कार्यालयाला जाईल. माहिती खरी आहे याची खात्री करा.</p>}

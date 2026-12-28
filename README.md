@@ -30,6 +30,7 @@ npm test
 - `lib/central.js`: रेल्वे, बँक आणि पोस्ट (फक्त मराठी वापराच्या तक्रारी), नियम आणि ईमेल
   जिल्हानिहाय रेल्वे विभाग `RAIL_MAP` मध्ये; डेटा: [RailGrid India](https://github.com/134shubhamyadav/railgrid-india), [DataMeet](https://github.com/datameet/railways)
 - `lib/stations.js`: स्थानकाच्या नावावरून जिल्हा आणि रेल्वे विभाग आपोआप
+- `lib/wording.js`: पत्र आणि पोस्टसाठी एकाच अर्थाची वेगवेगळी वाक्यं; ठिकाण, तारीख आणि नियम बदलत नाहीत
 - `lib/post.js`: X साठी जाहीर पोस्टचा मजकूर, खात्री झालेली X खाती
 - `components/Portal.jsx`: सर्व स्क्रीन
 - `supabase/migrations`: टेबल, सुरक्षा नियम, २४ तासांत ५ नोंदींची मर्यादा
