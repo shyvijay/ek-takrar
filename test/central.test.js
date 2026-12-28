@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { area, describe, emptyForm, isEmail, letter, portalFor, route, validate } from '../lib/complaint.js';
+import { REGIONS } from '../lib/state.js';
+import { area, describe, emptyForm, isEmail, letter, portalFor, relocate, route, validate } from '../lib/complaint.js';
 import { CENTRAL_TYPES, orgsFor } from '../lib/central.js';
 import { X_MAX, postText, size } from '../lib/post.js';
 import { rtiAllowed } from '../lib/rti.js';
@@ -9,7 +10,7 @@ const f = (o) => ({ ...emptyForm(), region: 'मुंबई', place: 'दाद
 test('रेल्वे, बँक, पोस्ट योग्य ठिकाणी', () => {
   assert.deepEqual([route('rail', f({ org: 'pa' })).to, route('rail', f({ org: 'pa' })).cc], ['drm@pa.railnet.gov.in', 'gm@cr.railnet.gov.in']);
   assert.deepEqual(['मुंबई', 'पुणे'].map((region) => route('bank', f({ org: 'sbi', region })).to), ['agmcustomer.lhomum@sbi.co.in', 'agmcustomer.lhomah@sbi.co.in']);
-  for (const t of Object.keys(CENTRAL_TYPES)) for (const [org] of orgsFor(t)) { const r = route(t, f({ org })); assert.ok(r.to ? isEmail(r.to) && r.source?.url : !r.source || r.source.url); assert.ok(r.label); }
+  for (const t of Object.keys(CENTRAL_TYPES)) for (const [org] of orgsFor(t).flat()) { const r = route(t, f({ org })); assert.ok(r.to ? isEmail(r.to) && r.source?.url : !r.source || r.source.url); assert.ok(r.label); }
 });
 test('इतर बँकेच्या पत्रात रिकामी जागा राहत नाही', () => assert.doesNotMatch(letter('bank', f({ org: 'other', issue: 'x' })).body, /\(/));
 test('तपासणी: संस्था हवी, वॉर्ड किंवा जिल्हा उपविभाग नको', () => {
@@ -28,6 +29,12 @@ test('जतन नोंदीवरून प्रकार, पोर्ट�
   assert.equal(rtiAllowed(c('rail')), false); assert.equal(describe({ type: 'office', subject: 'मराठी भाषेबाबत तक्रार: x' }).topic, '');
 });
 test('X पोस्ट मर्यादेत आणि टॅगसह', () => {
-  for (const [t, m] of Object.entries(CENTRAL_TYPES)) for (const [org] of orgsFor(t)) for (const i of m.issues) assert.ok(size(postText('x', t, f({ org, issue: i.name, place: 'क'.repeat(90) }))) <= X_MAX);
+  for (const [t, m] of Object.entries(CENTRAL_TYPES)) for (const [org] of orgsFor(t).flat()) for (const i of m.issues) assert.ok(size(postText('x', t, f({ org, issue: i.name, place: 'क'.repeat(90) }))) <= X_MAX);
   assert.ok(postText('x', 'rail', f({ org: 'bct', issue: 'x' })).endsWith('@WesternRly'));
+});
+test('रेल्वे विभाग जिल्ह्यानुसार', () => {
+  const ids = (r) => orgsFor('rail', r).map((l) => l.map((x) => x[0]));
+  assert.deepEqual(ids('मुंबई'), [['bb', 'bct'], []]); assert.ok(REGIONS.every((r) => ids(r)[0].length)); assert.equal(ids('सोलापूर').flat().length, 9);
+  assert.equal(relocate('rail', f({ org: 'sur' }), { region: 'मुंबई' }).org, ''); assert.equal(relocate('rail', f(), { region: 'सोलापूर' }).org, 'sur');
+  assert.equal(relocate('bank', f({ org: 'sbi' }), { region: 'पुणे' }).org, 'sbi');
 });
