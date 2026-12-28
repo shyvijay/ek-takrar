@@ -11,6 +11,7 @@ import { stamp, toFile, toPng } from '../lib/photo.js';
 import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
+import { firstOrg, isCentral, orgsFor } from '../lib/central.js';
 import Post from './Post.jsx';
 import { postText } from '../lib/post.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
@@ -132,7 +133,7 @@ export default function Portal() {
   const subject = s.subject ?? auto?.subject, body = s.body ?? auto?.body;
   const to = !r ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
   const mail = { to, cc: live && r ? r.cc : '', subject: live ? subject : `[चाचणी] ${subject}`, body };
-  const post = r && s.step === 3 ? `${postText(s.via, type, f, live ? r.to : '')}${live ? '' : '\n[चाचणी]'}` : '';
+  const post = r && s.step === 3 ? `${postText(s.via, type, f, { tag: live })}${live ? '' : '\n[चाचणी]'}` : '';
   const mailHref = (x) => (dev.phone ? mailtoUrl(x) : gmailUrl(x)), tab_ = dev.phone ? {} : out;
   // छापील माहिती फॉर्मप्रमाणेच राहावी म्हणून ठिकाण किंवा विषय बदलला की फोटोवर पुन्हा छापतो
   const info = type ? { title: f.issue || meta(type, f).name, where: [f.place, area(type, f)].filter(Boolean).join(', '), name: s.sign ? f.name.trim() : '' } : {};
@@ -179,7 +180,7 @@ export default function Portal() {
   function save() {
     if (s.id) return Promise.resolve(s.id);
     return (saving.current ??= (async () => {
-      const row = { type: type === 'civic' ? 'office' : type, place: f.place.trim(), area: area(type, f), recipient: to, cc: mail.cc, subject: mail.subject, body, is_test: test };
+      const row = { type: type === 'shop' || type === 'school' ? type : 'office', place: f.place.trim(), area: area(type, f), recipient: to, cc: mail.cc, subject: mail.subject, body, is_test: test };
       let saved = { ...row, id: crypto.randomUUID(), status: 'sent', reference_no: '', sent_at: new Date().toISOString(), local: true, name: f.name.trim() };
       if (user) {
         const { data, error: e } = await (await db()).from('complaints').insert(row).select().single();
@@ -239,7 +240,7 @@ export default function Portal() {
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
   const placeBox = type && <label>{m.place}<input id="place" maxLength={90} value={f.place} onChange={set('place')} /></label>;
-  const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), topic, date: day(), name: f.name } });
+  const start = (k, topic = '') => go(1, { type: k, via: 'mail', subject: null, body: null, photo: type === k && f.topic === topic ? s.photo : null, up: type === k && f.topic === topic ? s.up : null, form: type === k && f.topic === topic ? f : { ...emptyForm(), region: savedRegion(), org: firstOrg(k), topic, date: day(), name: f.name } });
   const mr = (n) => n.toLocaleString('mr-IN'), open = cases.filter((c) => c.status !== 'resolved');
   // लक्ष द्यायच्या तक्रारी वर
   const isHot = (c) => c.status !== 'resolved' && (pending.includes(c.id) || days(c) >= REMIND_DAYS);
@@ -254,6 +255,7 @@ export default function Portal() {
       <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => up({ form: { ...f, issue: x }, subject: null, body: null })}>{x}</button>)}</div>
       <label>जिल्हा<select id="region" value={f.region} onChange={(e) => { try { localStorage.setItem(REGION, e.target.value); } catch {} move({ region: e.target.value }); }}><option value="">निवडा</option>{REGIONS.map((x) => <option key={x} value={x}>{x === MUMBAI ? 'मुंबई (शहर आणि उपनगर)' : x}</option>)}</select></label>
       {f.region && <>
+      {isCentral(type) && orgsFor(type).length > 1 && <label>{m.org}{sel('org', orgsFor(type), 'निवडा')}</label>}
       {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">{f.region === MUMBAI ? 'BMC वॉर्ड' : 'महापालिका, नगरपरिषद किंवा ग्रामपंचायत'}</option></select></label>}
       {type === 'office' && f.body === 'state' && <OfficePicker key={f.region} region={f.region} value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
       {typed && type !== 'civic' && !usesBody(type, f) && placeBox}
@@ -284,8 +286,8 @@ export default function Portal() {
       {err}<div className="acts stick"><button className="btn">पुढे</button><button type="button" className="link" onClick={() => go(1)}>मागे</button></div></form></>,
     () => <>{h2(social ? 'पोस्ट तयार आहे' : 'मेल तयार आहे')}<div className="form flow">
       {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via ?? 'mail') === k} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
-      {social ? <Post key={s.via + post} via={s.via} auto={post} to={r.to} pic={pic} ios={dev.ios} onSave={savePic} back={back(2)} /> : <>
-      <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.</p>}</div>
+      {social ? <Post key={s.via + post} via={s.via} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} onSave={savePic} back={back(2)} /> : <>
+      <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.{type === 'bank' && ' बँकेच्या संकेतस्थळावर तक्रार निवारण (Nodal Officer) पानावर तो मिळतो.'}{r.find && <> <a href={r.find} {...out}>अधिकृत तक्रार पान</a> उघडून थेटही नोंदवू शकता.</>}</p>}</div>
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
       <div className={s.full ? 'paper' : 'paper short'}><b>{subject}</b><div>{body}</div>{!s.full && <button className="link" onClick={() => up({ full: true })}>पूर्ण पत्र बघा</button>}</div>
@@ -303,7 +305,7 @@ export default function Portal() {
       <div><p>उत्तर आलं का ते विसरू नये, म्हणून Google Calendar मध्ये आठवण ठेवा.</p><div className="acts" style={{ marginTop: 12 }}>{calendar(current, 'btn')}</div></div>
       {portalFor(current) && <div><p>तक्रार क्रमांक हवा असेल तर सरकारी पोर्टलवरही नोंदवा.</p>{testNote(current)}{portal(current)}</div>}
       {reference(current)}{current.local && <p className="soft">ही नोंद फक्त या ब्राउझरमध्ये आहे.</p>}<button className="link" onClick={() => show('mine')}>माझ्या तक्रारी पाहा</button>
-      <ShareCard title={describe(current).title} area={current.area} icon={ICON[describe(current).topic] ?? TILE[current.type]} site="ek-takrar.vercel.app" canShare={dev.share && dev.phone} phone={dev.phone}>{share(describe(current).kind)}</ShareCard></div>}</>,
+      <ShareCard title={describe(current).title} area={current.area} icon={ICON[describe(current).topic] ?? TILE[describe(current).topic] ?? TILE[current.type]} site="ek-takrar.vercel.app" canShare={dev.share && dev.phone} phone={dev.phone}>{share(describe(current).kind)}</ShareCard></div>}</>,
   ];
 
   const home = tab === 'new' && s.step === 0, tabs = home || tab === 'mine', wide = home ? 'wrap wide' : 'wrap';
@@ -326,7 +328,7 @@ export default function Portal() {
       <h2 className="sub">मराठी भाषेबद्दल</h2>
       <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>ईमेलवरून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
-      <p className="soft">रेल्वे, राष्ट्रीय बँका आणि केंद्रीय कार्यालयांच्या तक्रारी इथून जात नाहीत.</p>
+      <p className="soft">रेल्वे, बँक आणि पोस्टाबाबत इथून फक्त मराठी वापराच्या तक्रारी जातात.</p>
       <div className="keep">{share()}<Install dev={dev} hasLocal={locals.length > 0} /></div></main>}
     {home && <section className="finale"><Scene /><div className="wrap wide"><Shop /></div></section>}
     {!home && <main className={wide}>
@@ -338,7 +340,7 @@ export default function Portal() {
             : <div className="mine">
               <div className="stats"><span><b>{mr(open.length)}</b>चालू</span><span><b>{mr(cases.length - open.length)}</b>निकाली</span><button className="btn alt" onClick={goHome}>नवी तक्रार</button></div>
               {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : ''}${done ? ' done' : ''}`} key={c.id}>
-              <div className="what">{ICON[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
+              <div className="what">{ICON[d.topic] ?? TILE[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
               {asks && <div className="ask"><b>हा मेल पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => { if (photos[c.id] && s.id !== c.id) dropPhoto(c.id); remove([c.id]); }}>नाही, नोंद काढा</button></div></div>}
               {!asks && <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? 'var(--ok)' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>}
               <p className="soft">{asks ? 'नोंदवली' : 'पाठवली'}: {fmt(c.sent_at)}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
