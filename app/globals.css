@@ -67,7 +67,6 @@ footer{border-top:1px solid var(--line);padding-block:20px 32px;color:var(--soft
 .tiles button{display:grid;gap:14px;align-content:start;padding:22px;border:0;border-radius:12px;text-align:left;cursor:pointer;transition:transform .18s}
 .tiles button:hover{transform:translateY(-6px)}.tiles svg{height:104px;max-width:100%}
 .tiles b{display:flex;justify-content:space-between;font:700 30px/1.1 Khand,Mukta,sans-serif}.tiles b i{font-style:normal;transition:transform .18s}.tiles button:hover i{transform:translateX(5px)}
-.t-office{background:var(--yel);color:var(--ink)}.t-shop,.t-school,.t-rail,.t-bank,.t-post{background:var(--yel);color:var(--ink)}
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;margin:20px 0 0;padding:0}.how li{border-top:3px solid var(--ink);padding-top:10px}.how b{display:block;font-size:19px}
 .bar{height:8px;border-radius:9px;overflow:hidden}.bar i{border-radius:9px}
 main h2{font-size:34px;font-weight:700}
@@ -91,7 +90,7 @@ main h2{font-size:34px;font-weight:700}
 .hint{font-size:14px!important;padding:1px 10px}
 .topics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.topics button{display:grid;justify-items:center;gap:12px;padding:22px 8px 16px;border:0;border-radius:12px;background:var(--yel);color:var(--ink);cursor:pointer;transition:transform .18s}.topics button:hover{transform:translateY(-5px)}.topics svg{width:64px}.topics b{font:700 26px/1.1 Khand,Mukta,sans-serif}
 .home .sub{margin-top:14px}
-.t-civic{background:var(--yel);color:var(--ink)}.t-civic svg{width:60px}
+.t-civic svg{width:60px}
 .chips{display:flex;flex-wrap:wrap;gap:10px}.chips:focus{outline:0}.chips button{min-height:48px;padding:8px 16px;border:1px solid var(--edge);border-radius:99px;background:none;cursor:pointer}.chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
 .goes{display:grid;gap:2px;padding:14px 18px;border-radius:12px;background:var(--yel);color:var(--ink)}.goes span{font-size:15px}.goes b{font-weight:600}
 @media(max-width:959px){.shop{max-width:240px;justify-self:center;margin-top:150px}}
@@ -161,3 +160,11 @@ h1,main h2{font-weight:700}.sr{position:absolute;width:1px;height:1px;overflow:h
 .story{justify-items:stretch}.story .shot{width:auto;height:auto;max-width:230px;max-height:none;margin-inline:auto}
 .keep{display:flex;flex-wrap:wrap;gap:12px}.keep .opt{flex:1 0 100%}
 @media(max-width:760px){.keep .btn{flex:1 1 100%}}
+
+/* विषयाचा रंग (Art.jsx मधला HUE) */
+.hue{--ic-wall:color-mix(in oklab,var(--ic-hue) 32%,#fff);--tint:light-dark(color-mix(in oklab,var(--ic-hue) 15%,#fff),color-mix(in oklab,var(--ic-hue) 20%,#141414));--ic-gap:var(--tint)}
+.topics .hue,.tiles .hue,.kind.hue{background:var(--tint);color:var(--ink);border-color:light-dark(color-mix(in oklab,var(--ic-hue) 38%,#fff),color-mix(in oklab,var(--ic-hue) 45%,#141414))}
+.topics .hue:hover,.tiles .hue:hover{border-color:var(--ic-hue)}
+.tiles .hue b i{color:light-dark(color-mix(in oklab,var(--ic-hue) 70%,#000),color-mix(in oklab,var(--ic-hue) 70%,#fff))}
+.what.hue svg{background:var(--tint)}
+.how li:nth-child(1){border-color:#1e88e5}.how li:nth-child(2){border-color:#e0407b}.how li:nth-child(3){border-color:#3fa535}

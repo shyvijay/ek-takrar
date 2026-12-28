@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ICON, LIST, PLUS, Shop, TILE } from './Art.jsx';
+import { ICON, LIST, PLUS, Shop, TILE, hue } from './Art.jsx';
 import Scene from './Scene.jsx';
 import Camera from './Camera.jsx';
 import Install from './Install.jsx';
@@ -265,7 +265,7 @@ export default function Portal() {
 
   const view = [
     () => null,
-    () => <><div className={`kind t-${type}`}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
+    () => <><div {...hue(type === 'civic' ? f.topic : type, `kind t-${type}`)}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
       <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => edit({ issue: x })}>{x}</button>)}</div>
       {stationBox}
       <Finder id="region" label="जिल्हा" list={DISTRICT_LIST} value={f.region} placeholder="शोधा: नाशिक, Satara" onPick={(v) => { try { localStorage.setItem(REGION, v); } catch {} move({ region: v }); }} />
@@ -340,9 +340,9 @@ export default function Portal() {
     <div className={tabs ? 'top tabbed' : 'top'}><header className="wrap wide"><a className="brand" href="/" aria-label="एक तक्रार, मुख्य पान" onClick={(e) => { e.preventDefault(); goHome(); }}><Logo />एक तक्रार</a><nav aria-label="मुख्य">{[['new', 'नवी'], ['mine', 'माझ्या तक्रारी']].map(([k, t]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{t}</a>)}</nav></header>
       {home && <section className="intro wrap wide"><h1><span>खड्डा, कचरा की इंग्रजी पाटी?</span> <span>एक तक्रार करा.</span></h1><p>विषय निवडा. विभाग आणि पत्र आम्ही तयार करतो. पाठवता तुम्ही, तुमच्या ईमेलवरून. लॉगिनची गरज नाही.</p></section>}</div>
     {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
-      <div className="topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} onClick={() => start('civic', k)}>{ICON[k]}<span><b>{t.name}</b>{t.hint && <small>{t.hint}</small>}</span></button>)}</div>
+      <div className="topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} {...hue(k)} onClick={() => start('civic', k)}>{ICON[k]}<span><b>{t.name}</b>{t.hint && <small>{t.hint}</small>}</span></button>)}</div>
       <h2 className="sub">मराठी भाषेबद्दल</h2>
-      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} className={`t-${k}`} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
+      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} {...hue(k, `t-${k}`)} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>ईमेलवरून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, बँक आणि पोस्टाबाबत इथून फक्त मराठी वापराच्या तक्रारी जातात.</p>
       <div className="keep">{share()}<Install dev={dev} hasLocal={locals.length > 0} /></div></main>}
@@ -356,7 +356,7 @@ export default function Portal() {
             : <div className="mine">
               <div className="stats"><span><b>{mr(open.length)}</b>चालू</span><span><b>{mr(cases.length - open.length)}</b>निकाली</span><button className="btn alt" onClick={goHome}>नवी तक्रार</button></div>
               {sorted.map((c) => { const done = c.status === 'resolved', asks = !done && pending.includes(c.id), hot = isHot(c), d = describe(c); return <article className={`item${hot ? ' hot' : ''}${done ? ' done' : ''}`} key={c.id}>
-              <div className="what">{ICON[d.topic] ?? TILE[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
+              <div {...hue(ICON[d.topic] || TILE[d.topic] ? d.topic : c.type, 'what')}>{ICON[d.topic] ?? TILE[d.topic] ?? TILE[c.type]}<div><span>{d.kind}</span><h2>{d.title}</h2><p>{c.place}, {c.area}</p></div></div>
               {asks && <div className="ask"><b>हा मेल पाठवला का?</b><div className="acts"><button className="btn" onClick={() => { settled([c.id]); if (s.step === 3 && s.id === c.id) { moved.current = false; setS(fresh()); } setNote('जतन झालं.'); }}>हो, पाठवला</button><button className="link" onClick={() => { if (photos[c.id] && s.id !== c.id) dropPhoto(c.id); remove([c.id]); }}>नाही, नोंद काढा</button></div></div>}
               {!asks && <div className="days"><div className="bar"><i style={{ width: `${done ? 100 : Math.max(4, Math.min(100, (days(c) / REMIND_DAYS) * 100))}%`, background: done ? 'var(--ok)' : undefined }} /></div><b>{done ? 'निकाली निघाली. बदल घडला!' : days(c) >= REMIND_DAYS ? 'आता आठवण मेल पाठवा' : `आठवणीला ${(REMIND_DAYS - days(c)).toLocaleString('mr-IN')} दिवस बाकी`}</b></div>}
               <p className="soft">{asks ? 'नोंदवली' : 'पाठवली'}: {fmt(c.sent_at)}{c.is_test && ' · चाचणी'}{c.reference_no && ` · क्रमांक: ${c.reference_no}`}</p>
