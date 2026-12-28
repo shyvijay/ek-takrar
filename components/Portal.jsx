@@ -22,7 +22,7 @@ import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
 import { COLLECTORS, CHECKED } from '../lib/directory.js';
-import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, setStation, usesBody, usesWard, validate } from '../lib/complaint.js';
+import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, isRef, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, setStation, usesBody, usesWard, validate, validateMail, validateName } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
@@ -94,6 +94,7 @@ export default function Portal() {
   // चूक त्या रकान्यापाशीच दिसते; फोनवर तळाशी आलेला संदेश नजरेत येत नाही
   const fail = (msg, id) => {
     unmark(); setError(msg); const el = id && document.getElementById(id); setMarked(!!el); if (!el) return;
+    const box = el.closest('details'); if (box) box.open = true;
     (el.closest('label') ?? el).dataset.err = msg; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' });
   };
   // फॉर्म बदलला की मजकूर पुन्हा तयार होतो
@@ -197,22 +198,22 @@ export default function Portal() {
       return saved.id;
     })().catch(() => { setError('नोंद जतन झाली नाही. इंटरनेट तपासा.'); return null; }).finally(() => { saving.current = null; }));
   }
-  /** पत्ता चुकीचा असेल तर रकान्यापाशी सांगतो */
-  const badTo = () => { if (isEmail(to)) return false; fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return true; };
-  function openMail(e) { if (badTo()) { e?.preventDefault(); return false; } up({ opened: true }); save(); return true; }
+  /** पत्ता किंवा मजकूर चुकीचा असेल तर रकान्यापाशी सांगतो */
+  const badMail = () => { if (isEmail(to)) { const x = validateMail({ subject, body }); if (x) fail(x[1], x[0]); return !!x; } fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return true; };
+  function openMail(e) { if (badMail()) { e?.preventDefault(); return false; } up({ opened: true }); save(); return true; }
   function savePic() { // फक्त Android आणि कॉम्प्युटर. iPhone वर हा मार्ग भरवशाचा नाही.
     const file = toFile(pic), a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : social ? 'फोटो जतन झाला. आता तो पोस्टमध्ये जोडा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
   }
   /** iPhone: फोटो क्लिपबोर्डवर, मग पत्त्यासह भरलेला मेल. तिथे फक्त Paste करायचं. */
   async function pasteMail() {
-    if (badTo()) return;
+    if (badMail()) return;
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.current ?? toPng(pic) })]); }
     catch { return setNote('फोटो कॉपी झाला नाही. ‘शेअर करा’ वापरून बघा.'); }
     up({ opened: true }); save(); location.href = mailtoUrl(mail);
   }
   async function shareMail() {
-    if (badTo()) return;
+    if (badMail()) return;
     navigator.clipboard?.writeText([to, mail.cc].filter(Boolean).join(', ')).catch(() => {}); // share च्या आधी, नाहीतर परवानगी जाते
     try { await navigator.share({ files: [toFile(pic)], title: mail.subject, text: body }); up({ opened: true }); save(); }
     catch (e) { if (e.name !== 'AbortError') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.'); }
@@ -243,7 +244,7 @@ export default function Portal() {
   const sel = (id, list, first) => <select id={id} value={f[id]} onChange={set(id)}>{first && <option value="">{first}</option>}{list.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>;
   const calendar = (c, cls) => <a className={cls} href={calendarUrl(c, SITE)} {...out}>{REMIND_DAYS.toLocaleString('mr-IN')} दिवसांनी आठवण ठेवा</a>;
   const portal = (c) => portalFor(c) && <a className="link" href={portalFor(c).url} onClick={() => copyText(c)} {...out}>मजकूर कॉपी करून {portalFor(c).name} उघडा</a>;
-  const reference = (c) => <form onSubmit={(e) => { e.preventDefault(); patch(c, { reference_no: new FormData(e.currentTarget).get('ref').trim() }, 'क्रमांक जतन झाला.'); }}>
+  const reference = (c) => <form onSubmit={(e) => { e.preventDefault(); const no = new FormData(e.currentTarget).get('ref').trim(); if (!isRef(no)) return fail('क्रमांक तपासा. त्यात किमान एक अंक हवा.', `ref-${c.id}`); unmark(); setError(''); patch(c, { reference_no: no }, 'क्रमांक जतन झाला.'); }}>
     <label>तक्रार क्रमांक, मिळाला असल्यास<span className="ref"><input name="ref" id={`ref-${c.id}`} maxLength={60} defaultValue={c.reference_no} /><button className="btn alt">जतन करा</button></span></label></form>;
   const testNote = (c) => c.is_test && <p className="soft">ही चाचणी नोंद आहे. ती सरकारी पोर्टलवर नोंदवू नका.</p>;
   const m = type && meta(type, f);
@@ -284,9 +285,9 @@ export default function Portal() {
       {type === 'school' && f.region === MUMBAI && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
       {f.office === 'other' && <label>कार्यालयाचा ईमेल (ऐच्छिक)<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
       </>}
-      {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: '2026-01-01' }) && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
-      {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: '2026-01-01' }); if (e) return fail(e[1], e[0]); const [x] = type === 'rail' ? stationsNamed(f.place) : []; go(2, x?.region === f.region ? { form: setStation(f, fullName(x)) } : {}); }}>पुढे</button>{back(0)}</div></div></>,
-    () => <>{h2('थोडी अधिक माहिती')}<form className="form flow" onSubmit={(e) => { e.preventDefault(); const x = validate(type, f); x ? fail(x[1], x[0]) : f.name.trim() ? go(3) : fail('कृपया तुमचं नाव लिहा.', 'name'); }}>
+      {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: day() }) && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
+      {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: day() }); if (e) return fail(e[1], e[0]); const [x] = type === 'rail' ? stationsNamed(f.place) : []; go(2, x?.region === f.region ? { form: setStation(f, fullName(x)) } : {}); }}>पुढे</button>{back(0)}</div></div></>,
+    () => <>{h2('थोडी अधिक माहिती')}<form className="form flow" noValidate onSubmit={(e) => { e.preventDefault(); const x = validate(type, f) ?? validateName(f.name); x ? fail(x[1], x[0]) : go(3); }}>
       <DateField key={type + f.topic} value={f.date} onChange={(d) => edit({ date: d })} />
       <div className="field" role="group" aria-label="फोटो"><b>फोटो <span className="soft">(ऐच्छिक)</span></b>
         {s.photo ? <><img className="shot" src={pic || s.photo.raw} alt="माहिती छापलेला फोटो" /><div className="acts"><button type="button" className="link" onClick={() => setCam(true)}>पुन्हा काढा</button><button type="button" className="link" onClick={() => setPhoto(null)}>काढून टाका</button></div><label className="ck"><input type="checkbox" checked={s.sign} onChange={(e) => up({ sign: e.target.checked })} /><span>फोटोवर माझं नावही छापा</span></label></>
