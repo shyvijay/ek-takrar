@@ -11,16 +11,18 @@ import { stamp, toFile, toPng } from '../lib/photo.js';
 import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
-import { firstOrg, isCentral, orgsFor } from '../lib/central.js';
+import { firstOrg, isCentral } from '../lib/central.js';
 import { anyWording } from '../lib/wording.js';
+import Finder, { More } from './Finder.jsx';
+import { DISTRICT_LIST, WARD_LIST, cityList, firstFew, orgList } from '../lib/find.js';
 import { fullName, searchStations, stationsNamed } from '../lib/stations.js';
 import { setStation } from '../lib/complaint.js';
 import Post from './Post.jsx';
 import { postText } from '../lib/post.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
-import { CITIES, COUNCIL, MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
+import { MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
-import { WARDS, COLLECTORS, CHECKED } from '../lib/directory.js';
+import { COLLECTORS, CHECKED } from '../lib/directory.js';
 import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, usesBody, usesWard, validate } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
@@ -36,9 +38,9 @@ const out = { target: '_blank', rel: 'noopener noreferrer' };
 function OfficePicker({ value, region, onPick }) {
   const [q, setQ] = useState('');
   if (value) return <div className="picked"><span className="soft">कार्यालय</span><b>{value === 'other' ? 'यादीत नाही' : value}</b><button className="link" onClick={() => { setQ(''); onPick(''); }}>बदला</button></div>;
-  const found = searchOffices(q, region);
+  const { shown: found, more } = firstFew(searchOffices(q, region));
   return <div className="picker"><label>कार्यालय<input id="office" type="search" autoComplete="off" placeholder={region === MUMBAI ? 'शोधा: महसूल, RTO, तहसील' : 'शोधा: महसूल, पोलीस, जिल्हा परिषद'} value={q} onChange={(e) => setQ(e.target.value)} /></label>
-    <div className="opts" role="group" aria-label="कार्यालयांची यादी">{found.map(([g, l]) => <div key={g}><p>{g}</p>{l.map((o) => <button key={o.name} onClick={() => onPick(o.name)}>{o.name.replace(', मंत्रालय', '')}</button>)}</div>)}{!found.length && <p>या नावाचं कार्यालय यादीत नाही.</p>}</div>
+    <div className="opts" role="group" aria-label="कार्यालयांची यादी">{found.map(([g, l]) => <div key={g}><p>{g}</p>{l.map((o) => <button key={o.name} onClick={() => onPick(o.name)}>{o.name.replace(', मंत्रालय', '')}</button>)}</div>)}{!found.length && <p>या नावाचं कार्यालय यादीत नाही.</p>}</div><More n={more} />
     <button className="link" onClick={() => onPick('other')}>यादीत नाही, नाव लिहायचं आहे</button></div>;
 }
 
@@ -261,18 +263,18 @@ export default function Portal() {
     () => <><div className={`kind t-${type}`}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
       <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => up({ form: { ...f, issue: x }, subject: null, body: null })}>{x}</button>)}</div>
       {stationBox}
-      <label>जिल्हा<select id="region" value={f.region} onChange={(e) => { try { localStorage.setItem(REGION, e.target.value); } catch {} move({ region: e.target.value }); }}><option value="">निवडा</option>{REGIONS.map((x) => <option key={x} value={x}>{x === MUMBAI ? 'मुंबई (शहर आणि उपनगर)' : x}</option>)}</select></label>
+      <Finder id="region" label="जिल्हा" list={DISTRICT_LIST} value={f.region} placeholder="शोधा: नाशिक, Satara" onPick={(v) => { try { localStorage.setItem(REGION, v); } catch {} move({ region: v }); }} />
       {f.region && <>
-      {isCentral(type) && type !== 'post' && (([near, rest]) => <label>{m.org}<select id="org" value={f.org} onChange={set('org')}><option value="">निवडा</option>{near.map(([v, t]) => <option key={v} value={v}>{t}</option>)}{rest.length > 0 && <optgroup label="इतर विभाग">{rest.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>}</select></label>)(orgsFor(type, f.region))}
+      {isCentral(type) && type !== 'post' && <Finder id="org" label={m.org} list={orgList(type, f.region)} value={f.org} placeholder={type === 'bank' ? 'शोधा: SBI, Canara' : 'शोधा: पुणे विभाग, Konkan'} onPick={(v) => up({ form: { ...f, org: v }, subject: null, body: null })} />}
       {type === 'office' && <label>कार्यालय कोणाचं?<select id="body" value={f.body} onChange={(e) => up({ form: pickBody(f, e.target.value), subject: null, body: null })}><option value="state">राज्य सरकार</option><option value="local">{f.region === MUMBAI ? 'BMC वॉर्ड' : 'महापालिका, नगरपरिषद किंवा ग्रामपंचायत'}</option></select></label>}
       {type === 'office' && f.body === 'state' && <OfficePicker key={f.region} region={f.region} value={f.office} onPick={(n) => up({ form: pickOffice(f, n), subject: null, body: null })} />}
       {typed && type !== 'civic' && type !== 'rail' && !usesBody(type, f) && placeBox}
-      {usesBody(type, f) && <label>शहर किंवा गाव<select id="city" value={f.city} onChange={(e) => move({ city: e.target.value, town: '' })}><option value="">निवडा</option>{CITIES.filter((c) => c.district === f.region).map((c) => <option key={c.name} value={c.name}>{c.name} महानगरपालिका</option>)}<option value={COUNCIL}>नगरपरिषद किंवा नगरपंचायत</option><option value={VILLAGE}>ग्रामपंचायत (गाव)</option></select></label>}
+      {usesBody(type, f) && <Finder id="city" label="शहर किंवा गाव" list={cityList(f.region)} value={f.city} placeholder="शोधा: कल्याण, Bhiwandi" onPick={(v) => move({ city: v, town: '' })} />}
       {usesBody(type, f) && isTown(f) && <label>{f.city === VILLAGE ? 'गावाचं नाव' : 'शहराचं नाव'}<input id="town" maxLength={30} value={f.town} onChange={(e) => move({ town: e.target.value })} /></label>}
       {f.topic === 'bus' && f.region === MUMBAI && <label>बस कोणाची?{sel('busOp', [['best', 'BEST'], ['st', 'एसटी']])}</label>}
       {f.topic === 'bus' && f.region !== MUMBAI && busesIn(f.region).length > 0 && <label>बस कोणाची?{sel('busOp', [['st', 'एसटी'], ...busesIn(f.region).map((b) => [b.id, `${b.name} (${b.city})`])])}</label>}
       {f.topic === 'bus' && f.region !== MUMBAI && !busesIn(f.region).length && <p className="soft">या जिल्ह्यात सध्या फक्त एसटी बसच्या तक्रारी जातात.</p>}
-      {usesWard(type, f) ? <label>वॉर्ड<select id="ward" value={f.ward} onChange={(e) => move({ ward: e.target.value })}><option value="">निवडा</option>{WARDS.map((w) => <option key={w[0]} value={w[0]}>{w[0]}: {w[2]}</option>)}</select></label> : typed && type !== 'civic' && !isCentral(type) && f.region === MUMBAI && <label>भाग{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
+      {usesWard(type, f) ? <Finder id="ward" label="वॉर्ड" list={WARD_LIST} value={f.ward} placeholder="शोधा: दादर, Andheri, K/West" onPick={(v) => move({ ward: v })} /> : typed && type !== 'civic' && !isCentral(type) && f.region === MUMBAI && <label>भाग{sel('district', Object.keys(COLLECTORS).map((d) => [d, d]), 'निवडा')}</label>}
       {f.topic === 'power' && f.supplier && suppliersIn(f).length > 1 && <label>वीज कंपनी<span className="soft">भागावरून निवडली आहे. बिलावर वेगळं नाव असेल तर बदला.</span>{sel('supplier', suppliersIn(f).map((k) => [k, SUPPLIERS[k].name]))}</label>}
       {type === 'civic' && placeBox}
       {type === 'school' && f.region === MUMBAI && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
