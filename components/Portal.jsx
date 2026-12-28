@@ -26,7 +26,7 @@ const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-p
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() - back * 864e5));
 const days = (c) => Math.floor((Date.now() - new Date(c.sent_at)) / 864e5);
 const fresh = () => ({ step: 0, type: '', form: emptyForm(), testTo: '', manualTo: '', subject: null, body: null, opened: false, id: null, photo: null, sign: false, full: false, up: null, via: 'mail' });
-const VIA = [['mail', 'ईमेल'], ['x', 'X (Twitter)'], ['facebook', 'Facebook']];
+const VIA = [['mail', 'ईमेल'], ['x', 'X (Twitter)']];
 const SITE = 'https://ek-takrar.vercel.app';
 /** नाव किंवा ठिकाण कधीही जात नाही, फक्त विषय */
 const shareUrl = (kind) => `https://wa.me/?text=${encodeURIComponent(`${kind ? `मी ‘${kind}’ या विषयावर तक्रार पाठवली. तुमच्या भागात अडचण असेल तर तुम्हीही करा.` : 'खड्डा, कचरा, वीज, पाणी की इंग्रजी पाटी? विषय निवडा, तक्रार मेल तयार मिळतो.'}\n\nएक तक्रार: ${SITE}`)}`;
@@ -135,7 +135,7 @@ export default function Portal() {
   const subject = s.subject ?? auto?.subject, body = s.body ?? auto?.body;
   const to = !r ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
   const mail = { to, cc: live && r ? r.cc : '', subject: live ? subject : `[चाचणी] ${subject}`, body };
-  const post = r && s.step === 3 ? `${postText(s.via, type, f, { tag: live })}${live ? '' : '\n[चाचणी]'}` : '';
+  const post = r && s.step === 3 ? `${postText(type, f, { tag: live })}${live ? '' : '\n[चाचणी]'}` : '';
   const mailHref = (x) => (dev.phone ? mailtoUrl(x) : gmailUrl(x)), tab_ = dev.phone ? {} : out;
   // छापील माहिती फॉर्मप्रमाणेच राहावी म्हणून ठिकाण किंवा विषय बदलला की फोटोवर पुन्हा छापतो
   const info = type ? { title: f.issue || meta(type, f).name, where: [f.place, area(type, f)].filter(Boolean).join(', '), name: s.sign ? f.name.trim() : '' } : {};
@@ -144,7 +144,7 @@ export default function Portal() {
     let gone = false; stamp(s.photo.raw, { ...info, at: s.photo.at, gps: s.photo.gps }).then((u) => { if (!gone) setPic(u); }, () => { if (!gone) setNote('फोटोवर माहिती छापता आली नाही. पुन्हा काढा.'); });
     return () => { gone = true; };
   }, [s.photo, info.title, info.where, info.name]);
-  const social = !s.opened && s.via !== 'mail' && !!s.via; // जाहीर पोस्टसाठी फोटो सर्व्हरवर लागत नाही
+  const social = !s.opened && s.via === 'x'; // जाहीर पोस्टसाठी फोटो सर्व्हरवर लागत नाही
   const [sending, setSending] = useState(''); // फोटो अपलोड: '' | 'busy' | 'fail'
   const [photos, setPhotos] = useState({}); // तक्रार id → { path, key }; key असल्यामुळे वापरकर्ता स्वतः फोटो काढू शकतो
   const uploaded = useRef(''); // कुठला फोटो अपलोड झाला. ठिकाण किंवा नाव बदललं तर पुन्हा लागतो.
@@ -292,8 +292,8 @@ export default function Portal() {
       {hasDb && !user && <div className="opt"><b>नोंद सगळीकडे दिसायला हवी?</b><p>लॉगिन केलं तर तक्रार दुसऱ्या फोनवरही दिसते. लॉगिन ऐच्छिक आहे. तुमचा Gmail आम्ही वाचत नाही.</p>{signIn}</div>}
       {err}<div className="acts stick"><button className="btn">पुढे</button><button type="button" className="link" onClick={() => go(1)}>मागे</button></div></form></>,
     () => <>{h2(social ? 'पोस्ट तयार आहे' : 'मेल तयार आहे')}<div className="form flow">
-      {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via ?? 'mail') === k} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
-      {social ? <Post key={s.via + post} via={s.via} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} onSave={savePic} back={back(2)} /> : <>
+      {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via === 'x') === (k === 'x')} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
+      {social ? <Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} onSave={savePic} back={back(2)} /> : <>
       <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(r.source.checked ?? CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.{type === 'bank' && ' बँकेच्या संकेतस्थळावर तक्रार निवारण (Nodal Officer) पानावर तो मिळतो.'}{r.find && <> <a href={r.find} {...out}>अधिकृत तक्रार पान</a> उघडून थेटही नोंदवू शकता.</>}</p>}</div>
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
