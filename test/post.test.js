@@ -3,7 +3,7 @@ import { sharePhoto } from '../lib/photo.js';
 import assert from 'node:assert/strict';
 import { emptyForm, gmailAppUrl, gmailUrl, mailtoUrl, pickOffice } from '../lib/complaint.js';
 import { SUPPLIERS, TOPICS } from '../lib/topics.js';
-import { WARDS } from '../lib/directory.js';
+import { COLLECTORS, WARDS } from '../lib/directory.js';
 import { CITIES, DISTRICTS, REGIONS, collectorOf, officesFor, policeRoute } from '../lib/state.js';
 import { HANDLES, X_MAX, handleFor, postText, size, wardHandle, xUrl } from '../lib/post.js';
 const f = (o) => ({ ...emptyForm(), region: 'मुंबई', ward: 'K/West', topic: 'road', issue: 'रस्त्यात खड्डे', place: 'एस. व्ही. रोड', date: '2026-12-20', ...o });
@@ -26,9 +26,13 @@ test('वॉर्डचं X खातं', () => {
   assert.ok(postText('shop', f({ ward: 'T' })).endsWith('@mybmc @mybmcWardT'));
 });
 test('X यादीतला प्रत्येक ईमेल खरंच वापरात आहे', () => {
-  const D = Object.keys(DISTRICTS), used = new Set([...CITIES.map((c) => c.email), ...D.map((d) => collectorOf(d).email), ...D.flatMap((d) => [DISTRICTS[d].sp, DISTRICTS[d].zp]), ...REGIONS.flatMap((x) => officesFor(x).flatMap(([, l]) => l.map((o) => o.email))), ...CITIES.map((c) => policeRoute({ region: c.district, city: c.name }).to), ...Object.values(SUPPLIERS).map((x) => x.to), 'transport@bestundertaking.com', 'gmtraffic@msrtc.gov.in']);
+  const D = Object.keys(DISTRICTS), used = new Set([...CITIES.map((c) => c.email), ...Object.values(COLLECTORS).map((c) => c.email), ...D.map((d) => collectorOf(d).email), ...D.flatMap((d) => [DISTRICTS[d].sp, DISTRICTS[d].zp]), ...REGIONS.flatMap((x) => officesFor(x).flatMap(([, l]) => l.map((o) => o.email))), ...CITIES.map((c) => policeRoute({ region: c.district, city: c.name }).to), ...Object.values(SUPPLIERS).map((x) => x.to), 'transport@bestundertaking.com', 'gmtraffic@msrtc.gov.in']);
   assert.deepEqual(Object.keys(HANDLES).filter((e) => !used.has(e)), []);
   assert.ok(Object.values(HANDLES).every((h) => /^@\w{4,15}$/.test(h)));
+});
+test('मुंबई आणि नंदुरबार जिल्हाधिकारी: टॅग पोस्टमध्ये येतो', () => {
+  for (const [district, h] of [['मुंबई शहर', '@COMumbaicity'], ['मुंबई उपनगर', '@MSDCollector']]) assert.ok(postText('office', f({ district, officeEmail: '' })).endsWith(`\n${h}`), district);
+  assert.equal(handleFor(collectorOf('नंदुरबार').email), '@DC_Nandurbar');
 });
 test('एकच खातं दोन कार्यालयांना नाही', () => { const l = Object.values(HANDLES).map((h) => h.toLowerCase()); assert.deepEqual(l.filter((h, i) => l.indexOf(h) !== i), []); });
 test('जिल्हा परिषद आणि मंत्रालय: टॅग योग्य खात्याला', () => {
