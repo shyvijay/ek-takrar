@@ -23,6 +23,7 @@ import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
 import { COLLECTORS, CHECKED } from '../lib/directory.js';
+import { visits } from '../lib/visit.js';
 import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, isRef, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, setStation, usesBody, usesWard, validate, validateMail, validateName } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
@@ -85,6 +86,7 @@ export default function Portal() {
   const [error, setError] = useState(''), [marked, setMarked] = useState(false); // marked: चूक रकान्यापाशीच दाखवली
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [seen, setSeen] = useState(0); // एकूण भेटी
   const [test, setTest] = useState(false); // ?test=1: मेल फक्त स्वतःला, या टॅबपुरतं
   const [pending, setPending] = useState([]); // मेल उघडला, पण पाठवल्याची खात्री बाकी (या ब्राउझरपुरतं)
   const head = useRef(null), moved = useRef(false), saving = useRef(null);
@@ -104,7 +106,7 @@ export default function Portal() {
 
   useEffect(() => { // लॉगिनसाठी Google कडे जाऊन परत आल्यावर मसुदा पुन्हा भरतो
     try { const d = JSON.parse(sessionStorage.getItem(DRAFT)); if (d) { setS({ ...d.s, form: { ...emptyForm(), ...d.s.form } }); setTab(d.tab); sessionStorage.removeItem(DRAFT); } } catch {}
-    setTest(testMode(location.search, TEST)); setPending(read(PENDING, []));
+    const t = testMode(location.search, TEST); setTest(t); visits({ test: t }).then(setSeen); setPending(read(PENDING, []));
     if (location.hash === '#mine') setTab('mine'); // Home Screen आयकॉनचा शॉर्टकट
     setPhotos(read(PHOTOS, {})); setLocals(goodCases(read(LOCAL, [])));
     let share = false; try { share = navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch {}
@@ -365,7 +367,7 @@ export default function Portal() {
       <p className="soft" role="status">{tab === 'new' && s.step === 3 && !social && (s.opened || attach) ? '' : note}</p>
     </main>}
     {cam && <Camera title={info.title} where={info.where} onShot={setPhoto} onClose={() => setCam(false)} />}
-    <footer className={tabs ? `${wide} tabbed` : wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी. सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a></footer>
+    <footer className={tabs ? `${wide} tabbed` : wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी. सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a>{seen > 0 && <span className="seen">एकूण भेटी: <b>{seen.toLocaleString('mr-IN-u-nu-deva')}</b></span>}</footer>
     {tabs && <nav className="tabs" aria-label="मुख्य">{[['new', 'नवी तक्रार', PLUS], ['mine', 'माझ्या तक्रारी', LIST]].map(([k, t, i]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{i}{t}</a>)}</nav>}
   </>;
 }

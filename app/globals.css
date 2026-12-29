@@ -41,6 +41,7 @@ details summary{cursor:pointer;padding:8px 0;color:var(--soft)}details[open] sum
 .item{display:grid;gap:10px;padding-block:24px;border-top:1px solid var(--line)}.item h2{overflow-wrap:anywhere}
 .ref{display:flex;gap:10px}.ref input{flex:1}
 footer{border-top:1px solid var(--line);padding-block:20px 32px;color:var(--soft);font-size:15px}
+.seen{display:block;margin-top:6px}
 @media(max-width:480px){h1{font-size:34px}nav a{margin-left:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
