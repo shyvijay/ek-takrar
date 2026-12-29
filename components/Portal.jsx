@@ -7,7 +7,7 @@ import Install from './Install.jsx';
 import Rti from './Rti.jsx';
 import ShareCard from './ShareCard.jsx';
 import { RTI_DAYS, rtiAllowed } from '../lib/rti.js';
-import { stamp, toFile, toPng } from '../lib/photo.js';
+import { stamp, sharePhoto, toFile, toPng } from '../lib/photo.js';
 import { canUpload, photoLink, removePhoto, uploadPhoto } from '../lib/upload.js';
 import { Logo } from './Brand.jsx';
 import { device } from '../lib/device.js';
@@ -210,9 +210,8 @@ export default function Portal() {
   }
   async function shareMail() {
     if (badMail()) return;
-    navigator.clipboard?.writeText([to, mail.cc].filter(Boolean).join(', ')).catch(() => {}); // share च्या आधी, नाहीतर परवानगी जाते
-    try { await navigator.share({ files: [toFile(pic)], title: mail.subject, text: body }); up({ opened: true }); save(); }
-    catch (e) { if (e.name !== 'AbortError') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.'); }
+    const done = await sharePhoto(toFile(pic), { copy: [to, mail.cc].filter(Boolean).join(', '), title: mail.subject, text: body });
+    if (done === 'ok') { up({ opened: true }); save(); } else if (done === 'fail') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.');
   }
   async function markSent() { setBusy(true); const id = await save(); setBusy(false); if (id) { settled([id]); go(4, { id }); } }
   async function notSent() { setBusy(true); const id = saving.current ? await saving.current : s.id; if (!id || await remove([id])) { up({ opened: false, id: null }); setNote('नोंद काढली. मजकूर बदलून पुन्हा पाठवू शकता.'); } setBusy(false); }
@@ -297,7 +296,7 @@ export default function Portal() {
       {err}<div className="acts stick"><button className="btn">पुढे</button><button type="button" className="link" onClick={() => go(1)}>मागे</button></div></form></>,
     () => <>{h2(social ? 'पोस्ट तयार आहे' : 'मेल तयार आहे')}<div className="form flow">
       {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via === 'x') === (k === 'x')} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
-      {social ? <Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} onSave={savePic} back={back(2)} /> : <>
+      {social ? <Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} canShare={dev.share && dev.phone} onSave={savePic} back={back(2)} /> : <>
       <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(r.source.checked ?? CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.{type === 'bank' && ' बँकेच्या संकेतस्थळावर तक्रार निवारण (Nodal Officer) पानावर तो मिळतो.'}{r.find && <> <a href={r.find} {...out}>अधिकृत तक्रार पान</a> उघडून थेटही नोंदवू शकता.</>}</p>}</div>
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}

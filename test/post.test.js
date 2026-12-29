@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { sharePhoto } from '../lib/photo.js';
 import assert from 'node:assert/strict';
 import { emptyForm, gmailAppUrl, gmailUrl, mailtoUrl, pickOffice } from '../lib/complaint.js';
 import { SUPPLIERS, TOPICS } from '../lib/topics.js';
@@ -39,4 +40,8 @@ test('चाचणी मोडमध्ये टॅग नाही', () => as
 
 test('विषय आणि मजकूर तयार नसतानाही मेलची लिंक मोडत नाही', () => {
   for (const u of [gmailUrl, mailtoUrl, gmailAppUrl]) assert.doesNotMatch(u({ to: 'a@b.in' }), /undefined/);
+});
+test('फोटो शेअर: मजकूर आधी कॉपी होतो आणि रद्द केलेलं चूक मानलं जात नाही', async () => {
+  const run = async (err) => { const log = []; const nav = { clipboard: { writeText: async (t) => { log.push(`copy ${t}`); } }, share: async (d) => { log.push(`share ${d.text} ${d.files.length} ${'copy' in d}`); if (err) throw Object.assign(new Error(), { name: err }); } }; return [await sharePhoto({}, { copy: 'क', text: 'क' }, nav), ...log]; };
+  assert.deepEqual(await run(), ['ok', 'copy क', 'share क 1 false']); assert.equal((await run('AbortError'))[0], 'cancel'); assert.equal((await run('NotAllowedError'))[0], 'fail');
 });
