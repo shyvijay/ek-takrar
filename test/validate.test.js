@@ -1,9 +1,10 @@
+import { rtiOnline } from '../lib/rti.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { describe, emptyForm, isEmail, isRef, letter, route, validate, validateMail, validateName } from '../lib/complaint.js';
 import { DISTRICTS, REGIONS, officesFor } from '../lib/state.js';
 import { TOPICS } from '../lib/topics.js';
-import { HANDLES } from '../lib/post.js';
+import { HANDLES, postText } from '../lib/post.js';
 import { searchStations, STATIONS } from '../lib/stations.js';
 const now = new Date(2026, 11, 28), shop = (o) => validate('shop', { ...emptyForm(), region: 'पुणे', issue: 'x', place: 'नमुना', date: '2026-12-20', ...o }, now);
 
@@ -37,5 +38,7 @@ test('शौचालय स्थानिक संस्थेकडे, ग�
   const g = (o) => ({ ...emptyForm(), place: 'नमुना', date: '2026-12-20', name: 'नाव', ...o }), first = (t) => TOPICS[t].issues[0].name;
   const m = route('civic', g({ region: 'मुंबई', ward: 'K/West', topic: 'toilet', issue: first('toilet') })); assert.deepEqual([m.to, m.cc], ['ac.kw@mcgm.gov.in', 'che.swm@mcgm.gov.in']);
   assert.equal(route('civic', g({ region: 'पुणे', city: 'पुणे', topic: 'toilet', issue: first('toilet') })).to, 'feedback@punecorporation.org');
-  for (const region of ['मुंबई', 'पुणे', 'गडचिरोली']) { const f = g({ region, topic: 'library', issue: first('library') }); assert.equal(route('civic', f).to, 'director.dol@maharashtra.gov.in'); assert.equal(validate('civic', f, now), null); assert.equal(describe({ ...letter('civic', f), area: region, type: 'office' }).topic, 'library'); }
+  const lib = (o) => { const f = g({ topic: 'library', issue: first('library'), ...o }), l = letter('civic', f); assert.equal(validate('civic', f, now), null); assert.equal(describe({ ...l, area: f.region, type: 'office' }).topic, 'library'); assert.match(postText('civic', f), /@DolMaharashtra$/); assert.equal(rtiOnline({ ...l, recipient: route('civic', f).to }), false); return route('civic', f).to; };
+  assert.deepEqual([lib({ region: 'मुंबई', ward: 'G/North' }), lib({ region: 'मुंबई', ward: 'K/West' }), lib({ region: 'ठाणे' }), lib({ region: 'पालघर' })], ['dlomumbai.dol@maharashtra.gov.in', 'dlomsuburban.dol@maharashtra.gov.in', 'dlo.thane@dol.maharashtra.gov.in', 'director.dol@maharashtra.gov.in']);
+  for (const region of REGIONS.slice(1)) assert.equal(lib({ region }).startsWith('dlo'), region !== 'पालघर', region);
 });
