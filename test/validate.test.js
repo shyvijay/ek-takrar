@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, isEmail, isRef, validate, validateMail, validateName } from '../lib/complaint.js';
+import { describe, emptyForm, isEmail, isRef, letter, route, validate, validateMail, validateName } from '../lib/complaint.js';
 import { DISTRICTS, REGIONS, officesFor } from '../lib/state.js';
+import { TOPICS } from '../lib/topics.js';
 import { HANDLES } from '../lib/post.js';
 import { searchStations, STATIONS } from '../lib/stations.js';
 const now = new Date(2026, 11, 28), shop = (o) => validate('shop', { ...emptyForm(), region: 'पुणे', issue: 'x', place: 'नमुना', date: '2026-12-20', ...o }, now);
@@ -31,4 +32,10 @@ test('ईमेल', () => {
 test('यादीतून आलेलं प्रत्येक ठिकाण चालतं', () => {
   for (const s of STATIONS) for (const { name, region } of searchStations(s.name)) assert.notEqual(validate('rail', { ...emptyForm(), region, org: 'x', issue: 'x', place: name, date: '2026-12-20' }, now)?.[0], 'place', name);
   for (const r of REGIONS) for (const [, l] of officesFor(r)) for (const o of l) assert.equal(shop({ place: o.name }), null, o.name);
+});
+test('शौचालय स्थानिक संस्थेकडे, ग्रंथालय संचालनालयाकडे', () => {
+  const g = (o) => ({ ...emptyForm(), place: 'नमुना', date: '2026-12-20', name: 'नाव', ...o }), first = (t) => TOPICS[t].issues[0].name;
+  const m = route('civic', g({ region: 'मुंबई', ward: 'K/West', topic: 'toilet', issue: first('toilet') })); assert.deepEqual([m.to, m.cc], ['ac.kw@mcgm.gov.in', 'che.swm@mcgm.gov.in']);
+  assert.equal(route('civic', g({ region: 'पुणे', city: 'पुणे', topic: 'toilet', issue: first('toilet') })).to, 'feedback@punecorporation.org');
+  for (const region of ['मुंबई', 'पुणे', 'गडचिरोली']) { const f = g({ region, topic: 'library', issue: first('library') }); assert.equal(route('civic', f).to, 'director.dol@maharashtra.gov.in'); assert.equal(validate('civic', f, now), null); assert.equal(describe({ ...letter('civic', f), area: region, type: 'office' }).topic, 'library'); }
 });

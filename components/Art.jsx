@@ -32,7 +32,7 @@ export function Shop() {
 
 const K = 'var(--ic)', S = 'var(--ic-hue)', L = 'var(--ic-wall)', W = 'var(--ic-gap)', B = 'var(--ic-brown)'; // डार्क मोडमध्ये फिकट होतो
 // प्रत्येक विषयाचा रंग. चित्र, चौकोन आणि बाण तिघांनाही इथूनच मिळतो.
-const HUE = { garbage: '#12966f', road: '#f08a00', water: '#1e88e5', drain: '#5b7c99', power: '#f5b800', bus: '#e5383b', ration: '#c98a1b', hawker: '#e0407b', tree: '#3fa535', noise: '#8e5bd9', office: '#ff8a1f', shop: '#e0407b', school: '#1f7a54', rail: '#1e78d6', bank: '#0f9488', post: '#dc3030' };
+const HUE = { garbage: '#12966f', road: '#f08a00', water: '#1e88e5', drain: '#5b7c99', power: '#f5b800', bus: '#e5383b', ration: '#c98a1b', hawker: '#e0407b', tree: '#3fa535', noise: '#8e5bd9', toilet: '#17a2b8', library: '#a8563a', office: '#ff8a1f', shop: '#e0407b', school: '#1f7a54', rail: '#1e78d6', bank: '#0f9488', post: '#dc3030' };
 /** {...hue('water')} → className आणि रंग */
 export const hue = (k, cls = '') => ({ className: `hue ${cls}`.trim(), style: { '--ic-hue': HUE[k] ?? '#ff8a1f' } });
 export const TILE = {
@@ -55,6 +55,8 @@ export const ICON = {
   ration: I(<><path d="M14 20h36l5 34c0 3-2 5-5 5H14c-3 0-5-2-5-5z" fill={S} /><path d="M18 8c5 5 9-2 14 2 5-4 9 3 14-2l3 12H15z" fill={K} /><path d="M32 30v22M32 38l-7-6M32 38l7-6M32 46l-7-6M32 46l7-6" stroke={W} strokeWidth="4" strokeLinecap="round" fill="none" /></>),
   hawker: I(<><path d="M8 8h48v8H8z" fill={K} /><path d="M8 16h12v6a6 6 0 0 1-12 0zM32 16h12v6a6 6 0 0 1-12 0z" fill={S} /><path d="M20 16h12v6a6 6 0 0 1-12 0zM44 16h12v6a6 6 0 0 1-12 0z" fill={W} /><path d="M12 26h4v14h-4zM48 26h4v14h-4zM8 38h48v12H8z" fill={K} /><circle cx="24" cy="34" r="5" fill={S} /><circle cx="34" cy="34" r="5" fill={B} /><circle cx="18" cy="54" r="6" fill={S} stroke={K} strokeWidth="3" /><circle cx="46" cy="54" r="6" fill={S} stroke={K} strokeWidth="3" /></>),
   tree: I(<><path d="M28 34h8v26h-8z" fill={B} /><circle cx="32" cy="18" r="13" fill={S} /><circle cx="20" cy="30" r="12" fill={S} /><circle cx="44" cy="30" r="12" fill={S} /><path d="M32 46V22M32 36l-9-8M32 32l9-8" stroke={W} strokeWidth="4" strokeLinecap="round" fill="none" /></>),
+  toilet: I(<><path d="M31 6h3v52h-3z" fill={K} /><circle cx="17" cy="13" r="6" fill={S} /><path d="M9 22h16v18h-3v18h-4V42h-2v16h-4V40H9z" fill={S} /><circle cx="48" cy="13" r="6" fill={K} /><path d="M43 22h10l6 22h-6v14h-4V44h-2v14h-4V44h-6z" fill={K} /></>),
+  library: I(<><path d="M8 12h12v40H8z" fill={S} /><path d="M22 6h11v46H22z" fill={K} /><path d="m36 14 11-3 10 39-11 3z" fill={S} /><path d="M8 19h12v4H8zM8 41h12v4H8zM22 14h11v4H22z" fill={W} /><path d="M4 52h56v6H4z" fill={K} /></>),
   noise: I(<><path d="M8 25h11l17-14v42L19 39H8z" fill={K} /><path d="M43 24c4 5 4 11 0 16M49 16c9 9 9 23 0 32" stroke={S} strokeWidth="5" strokeLinecap="round" fill="none" /></>),
   bus: I(<><path d="M8 8h48v44H8z" fill={S} /><path d="M13 20h17v15H13zM34 20h17v15H34zM16 11h32v6H16z" fill={K} /><path d="M13 41h7v5h-7zM44 41h7v5h-7z" fill={W} /><path d="M12 52h10v7H12zM42 52h10v7H42z" fill={K} /></>),
 };

@@ -88,7 +88,7 @@ main h2{font-size:34px;font-weight:700}
 
 .shop{max-width:310px}
 .hint{font-size:14px!important;padding:1px 10px}
-.topics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.topics button{display:grid;justify-items:center;gap:12px;padding:22px 8px 16px;border:0;border-radius:12px;background:var(--yel);color:var(--ink);cursor:pointer;transition:transform .18s}.topics button:hover{transform:translateY(-5px)}.topics svg{width:64px}.topics b{font:700 26px/1.1 Khand,Mukta,sans-serif}
+.topics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.topics button{display:grid;justify-items:center;gap:12px;padding:22px 8px 16px;border:0;border-radius:12px;background:var(--yel);color:var(--ink);cursor:pointer;transition:transform .18s}.topics button:hover{transform:translateY(-5px)}.topics svg{width:64px}.topics b{font:700 26px/1.1 Khand,Mukta,sans-serif}
 .home .sub{margin-top:14px}
 .t-civic svg{width:60px}
 .chips{display:flex;flex-wrap:wrap;gap:10px}.chips:focus{outline:0}.chips button{min-height:48px;padding:8px 16px;border:1px solid var(--edge);border-radius:99px;background:none;cursor:pointer}.chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
@@ -173,3 +173,4 @@ h1,main h2{font-weight:700}.sr{position:absolute;width:1px;height:1px;overflow:h
 /* फोनवर भाषेचे चौकोनही वरच्या विषयांसारखेच दोन-दोन; माहिती पुढच्या पानावर दिसते */
 @media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}.tiles button{align-content:center;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:12px;padding:12px 14px}.tiles svg{width:52px;height:auto}.tiles b{font-size:23px}.tiles b i{display:none}.tiles small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:350px){.tiles button{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px}.tiles svg{width:40px}.tiles b{font-size:21px}}
+@media(min-width:761px) and (max-width:1000px){.topics{grid-template-columns:repeat(4,minmax(0,1fr))}}
