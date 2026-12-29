@@ -137,6 +137,7 @@ export default function Portal() {
   const to = !r ? '' : live ? r.to || s.manualTo.trim() : s.testTo.trim();
   const mail = { to, cc: live && r ? r.cc : '', subject: live ? subject : `[चाचणी] ${subject}`, body };
   const post = r && s.step === 3 ? `${postText(type, f, { tag: live })}${live ? '' : '\n[चाचणी]'}` : '';
+  const topic = type === 'civic' ? f.topic : type, tags = r && s.step === 3 ? (postText(type, f).match(/(?<!\S)@\w+/g) ?? []).join(' ') : '';
   const mailHref = (x) => (dev.phone ? mailtoUrl(x) : gmailUrl(x)), tab_ = dev.phone ? {} : out;
   // छापील माहिती फॉर्मप्रमाणेच राहावी म्हणून ठिकाण किंवा विषय बदलला की फोटोवर पुन्हा छापतो
   const info = type ? { title: f.issue || meta(type, f).name, where: [f.place, area(type, f)].filter(Boolean).join(', '), name: s.sign ? f.name.trim() : '' } : {};
@@ -235,7 +236,8 @@ export default function Portal() {
   const err = error && <p className={marked ? 'err sr' : 'err'} role="alert">{error}</p>;
   const signIn = dev.inApp ? <p className="soft">इथे Google लॉगिन चालत नाही. वरच्या ⋯ मधून हे पान {dev.ios ? 'Safari' : 'Chrome'} मध्ये उघडा.</p> : <button type="button" className="btn alt" onClick={login} disabled={!ready}>Google ने लॉगिन करा</button>;
   const h2 = (t) => <h2 tabIndex={-1} ref={head}>{t}</h2>;
-  const back = (n) => <button className="link" onClick={() => go(n)}>मागे</button>;
+  /** तक्रार कुठे जाणार ते विषयाच्या रंगात */
+  const goes = (title, more) => <div {...hue(topic, 'goes')}><span>{title}</span><b>{r.label}</b>{more}</div>;
   const sel = (id, list, first) => <select id={id} value={f[id]} onChange={set(id)}>{first && <option value="">{first}</option>}{list.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>;
   const calendar = (c, cls) => <a className={cls} href={calendarUrl(c, SITE)} {...out}>{REMIND_DAYS.toLocaleString('mr-IN')} दिवसांनी आठवण ठेवा</a>;
   const portal = (c) => portalFor(c) && <a className="link" href={portalFor(c).url} onClick={() => copyText(c)} {...out}>मजकूर कॉपी करून {portalFor(c).name} उघडा</a>;
@@ -260,7 +262,7 @@ export default function Portal() {
 
   const view = [
     () => null,
-    () => <><div {...hue(type === 'civic' ? f.topic : type, `kind t-${type}`)}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
+    () => <><div {...hue(topic, `kind t-${type}`)}>{TILE[type] ?? ICON[f.topic]}<div><b>{type === 'civic' ? m.name : f.place || m.name}</b><span>{f.issue || m.desc}</span></div></div>{h2(type === 'civic' ? 'काय झालं?' : 'काय आढळलं?')}<div className="form flow">
       <div className="chips" id="issue" tabIndex={-1} role="group" aria-label={type === 'civic' ? 'काय झालं?' : 'काय आढळलं?'}>{m.issues.map((x) => x.name ?? x).map((x) => <button key={x} aria-pressed={f.issue === x} onClick={() => edit({ issue: x })}>{x}</button>)}</div>
       {stationBox}
       <Finder id="region" label="जिल्हा" list={DISTRICT_LIST} value={f.region} placeholder="शोधा: नाशिक, Satara" onPick={(v) => { try { localStorage.setItem(REGION, v); } catch {} move({ region: v }); }} />
@@ -280,8 +282,8 @@ export default function Portal() {
       {type === 'school' && f.region === MUMBAI && <label>विभाग{sel('level', [['primary', 'प्राथमिक'], ['secondary', 'माध्यमिक']])}</label>}
       {f.office === 'other' && <label>कार्यालयाचा ईमेल (ऐच्छिक)<span className="soft">नसेल तर तक्रार जिल्हाधिकाऱ्यांकडे जाईल.</span><input id="officeEmail" type="email" value={f.officeEmail} onChange={set('officeEmail')} /></label>}
       </>}
-      {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: day() }) && r.to && <div className="goes"><span>तक्रार इथे जाईल</span><b>{r.label}</b>{r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>}</div>}
-      {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: day() }); if (e) return fail(e[1], e[0]); const [x] = type === 'rail' ? stationsNamed(f.place) : []; go(2, x?.region === f.region ? { form: setStation(f, fullName(x)) } : {}); }}>पुढे</button>{back(0)}</div></div></>,
+      {type === 'civic' && f.issue && !validate(type, { ...f, place: 'x', date: day() }) && r.to && goes('तक्रार इथे जाईल', r.phone && <span>{f.topic === 'ration' ? 'रेशन हेल्पलाइन' : 'तातडीचं किंवा धोकादायक असेल तर आधी फोन करा'}: <a href={`tel:${r.phone}`}>{r.phone}</a></span>)}
+      {err}<div className="acts stick"><button className="btn" onClick={() => { const e = validate(type, { ...f, date: day() }); if (e) return fail(e[1], e[0]); const [x] = type === 'rail' ? stationsNamed(f.place) : []; go(2, x?.region === f.region ? { form: setStation(f, fullName(x)) } : {}); }}>पुढे</button></div></div></>,
     () => <>{h2('थोडी अधिक माहिती')}<form className="form flow" noValidate onSubmit={(e) => { e.preventDefault(); const x = validate(type, f) ?? validateName(f.name); x ? fail(x[1], x[0]) : go(3); }}>
       <DateField key={type + f.topic} value={f.date} onChange={(d) => edit({ date: d })} />
       <div className="field" role="group" aria-label="फोटो"><b>फोटो <span className="soft">(ऐच्छिक)</span></b>
@@ -293,11 +295,11 @@ export default function Portal() {
         <label>तपशील<span className="soft">व्यक्तींची नावं टाळा.</span><textarea id="details" rows={3} maxLength={280} value={f.details} onChange={set('details')} /></label></div></details>
       <label>तुमचं नाव<span className="soft">पत्राच्या शेवटी येईल.</span><input id="name" maxLength={60} autoComplete="name" value={f.name} onChange={set('name')} /></label>
       {hasDb && !user && <div className="opt"><b>नोंद सगळीकडे दिसायला हवी?</b><p>लॉगिन केलं तर तक्रार दुसऱ्या फोनवरही दिसते. लॉगिन ऐच्छिक आहे. तुमचा Gmail आम्ही वाचत नाही.</p>{signIn}</div>}
-      {err}<div className="acts stick"><button className="btn">पुढे</button><button type="button" className="link" onClick={() => go(1)}>मागे</button></div></form></>,
+      {err}<div className="acts stick"><button className="btn">पुढे</button></div></form></>,
     () => <>{h2(social ? 'पोस्ट तयार आहे' : 'मेल तयार आहे')}<div className="form flow">
       {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via === 'x') === (k === 'x')} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
-      {social ? <Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} canShare={dev.share && dev.phone} onSave={savePic} back={back(2)} /> : <>
-      <div><p><b>{r.label}</b></p>{r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(r.source.checked ?? CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.{type === 'bank' && ' बँकेच्या संकेतस्थळावर तक्रार निवारण (Nodal Officer) पानावर तो मिळतो.'}{r.find && <> <a href={r.find} {...out}>अधिकृत तक्रार पान</a> उघडून थेटही नोंदवू शकता.</>}</p>}</div>
+      {social ? <>{goes(live ? 'तक्रार या विभागाची' : 'चाचणी नसताना या विभागाला टॅग होईल', tags && <p className="to">{live && 'टॅग: '}{tags}</p>)}<Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} canShare={dev.share && dev.phone} onSave={savePic} /></> : <>
+      {goes(live ? 'हा मेल इथे जाईल' : 'चाचणी नसताना मेल इथे जाईल', r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(r.source.checked ?? CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.{type === 'bank' && ' बँकेच्या संकेतस्थळावर तक्रार निवारण (Nodal Officer) पानावर तो मिळतो.'}{r.find && <> <a href={r.find} {...out}>अधिकृत तक्रार पान</a> उघडून थेटही नोंदवू शकता.</>}</p>)}
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
       <div className={s.full ? 'paper' : 'paper short'}><b>{subject}</b><div>{body}</div>{!s.full && <button className="link" onClick={() => up({ full: true })}>पूर्ण पत्र बघा</button>}</div>
@@ -305,9 +307,9 @@ export default function Portal() {
       {!s.opened && <details><summary>मजकूर बदला</summary><div className="form"><label>विषय<input id="subject" maxLength={250} value={subject} onChange={(e) => up({ subject: e.target.value })} /></label>
         <label>मजकूर<textarea id="text" rows={14} maxLength={3500} value={body} onChange={(e) => up({ body: e.target.value })} /></label></div></details>}
       {live && !s.opened && <p>हा मेल थेट या कार्यालयाला जाईल. माहिती खरी आहे याची खात्री करा.</p>}
-      {err}{!s.opened && waiting ? <div className="acts stick"><button className="btn" disabled>फोटो अपलोड होतोय…</button>{back(2)}</div>
+      {err}{!s.opened && waiting ? <div className="acts stick"><button className="btn" disabled>फोटो अपलोड होतोय…</button></div>
         : !s.opened && attach ? <div className="acts stick"><p className="tip" role="status">{note || (viaShare ? 'पुढे Gmail निवडा. विभागाचा ईमेल कॉपी होईल, तो ‘To’ मध्ये पेस्ट करा.' : dev.ios ? 'मेल उघडला की मजकुरावर बोट दाबून ठेवा आणि Paste निवडा. फोटो तिथे येईल.' : 'आधी फोटो जतन करा. मग मेल उघडून तो जोडा.')}</p>{viaShare ? <button className="btn" id="share" onClick={shareMail}>फोटोसह पाठवा</button> : dev.ios ? <><button className="btn" id="paste" onClick={pasteMail}>फोटो कॉपी करून मेल उघडा</button>{dev.share && <button className="link" id="share" onClick={shareMail}>शेअर करा</button>}</> : <><button className="btn alt" id="keep" onClick={savePic}>फोटो जतन करा</button>{mailBtn}</>}</div>
-        : !s.opened ? <div className="acts stick">{mailBtn}<button className="link" onClick={() => { if (openMail()) copyText(mail); }}>कॉपी करा</button>{back(2)}</div>
+        : !s.opened ? <div className="acts stick">{mailBtn}<button className="link" onClick={() => { if (openMail()) copyText(mail); }}>कॉपी करा</button></div>
         : <div className="ask stick"><b>मेलमध्ये ‘पाठवा’ दाबलं का?</b>{note && <p role="status">{note}</p>}<div className="acts"><button className="btn" id="sent" disabled={busy} onClick={markSent}>हो, पाठवला</button><button className="link" disabled={busy} onClick={notSent}>नाही</button><a className="link" id="gmail" href={mailHref(mail)} onClick={openMail} {...tab_}>मेल पुन्हा उघडा</a></div>
           {attach && (dev.ios ? <p className="help">मेलमध्ये मजकुरावर बोट दाबून ठेवा आणि <b>Paste</b> निवडा. फोटो आला नाही? {dev.share && <><button className="link" onClick={shareMail}>फोटो शेअर करा</button> आणि Gmail निवडा, किंवा </>}वरच्या फोटोवर बोट दाबून जतन करा.</p>
             : <p className="help">फोटो जोडला ना? नसेल तर <button className="link" onClick={savePic}>फोटो जतन करा</button> आणि मेलमध्ये जोडा.</p>)}
@@ -337,7 +339,7 @@ export default function Portal() {
     {home && <main className="home wrap wide"><h2>तक्रार कशाबद्दल आहे?</h2>
       <div className="topics">{Object.entries(TOPICS).map(([k, t]) => <button key={k} {...hue(k)} onClick={() => start('civic', k)}>{ICON[k]}<span><b>{t.name}</b>{t.hint && <small>{t.hint}</small>}</span></button>)}</div>
       <h2 className="sub">मराठी भाषेबद्दल</h2>
-      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} {...hue(k, `t-${k}`)} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b>{t.desc}</span></button>)}</div>
+      <div className="tiles">{Object.entries(TYPES).map(([k, t]) => <button key={k} {...hue(k, `t-${k}`)} onClick={() => start(k)}>{TILE[k]}<span><b>{t.name}<i aria-hidden="true">→</i></b><small>{t.desc}</small></span></button>)}</div>
       <ol className="how"><li><b>विषय निवडा</b>विभाग आणि मजकूर आपोआप येतो.</li><li><b>ईमेलवरून पाठवा</b>मेल तुमच्याच नावाने जातो.</li><li><b>पाठपुरावा करा</b>१५ दिवसांनी आठवण आणि तयार मेल.</li></ol>
       <p className="soft">रेल्वे, बँक आणि पोस्टाबाबत इथून फक्त मराठी वापराच्या तक्रारी जातात.</p>
       <div className="keep">{share()}<Install dev={dev} hasLocal={locals.length > 0} /></div></main>}

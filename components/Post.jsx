@@ -3,7 +3,7 @@ import { sharePhoto, toFile } from '../lib/photo.js';
 import { X_MAX, size, xUrl } from '../lib/post.js';
 
 /** X वरची जाहीर पोस्ट. मजकूर इथे बदलता येतो; पोस्ट वापरकर्ता स्वतः करतो. */
-export default function Post({ auto, tagged, pic, ios, canShare, onSave, back }) {
+export default function Post({ auto, tagged, pic, ios, canShare, onSave }) {
   const [text, setText] = useState(auto), [msg, setMsg] = useState('');
   const n = size(text), bad = !text.trim() || n > X_MAX, viaShare = !!pic && canShare, out = { target: '_blank', rel: 'noopener noreferrer' };
   const copy = () => navigator.clipboard.writeText(text).then(() => setMsg('मजकूर कॉपी झाला.'), () => setMsg('कॉपी झालं नाही. मजकूर निवडून कॉपी करा.'));
@@ -19,5 +19,5 @@ export default function Post({ auto, tagged, pic, ios, canShare, onSave, back })
     {msg && <p role="status">{msg}</p>}
     <div className="acts stick">{viaShare && <button className="btn" id="share-x" disabled={bad} onClick={share}>फोटोसह शेअर करा</button>}
       {bad ? !viaShare && <button className="btn" disabled>X वर उघडा</button> : <a className={viaShare ? 'link' : 'btn'} id="post-x" href={xUrl(text)} {...out}>X वर उघडा</a>}
-      <button className="link" onClick={copy}>कॉपी करा</button>{back}</div></>;
+      <button className="link" onClick={copy}>कॉपी करा</button></div></>;
 }
