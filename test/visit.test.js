@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNew, today, visits } from '../lib/visit.js';
+import { caseKey, complaints, isNew, today, visits } from '../lib/visit.js';
 const mem = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
 const env = { base: 'https://db', anon: 'k' };
 test('दिवसातून एकच भेट, भारतीय दिवसाप्रमाणे', () => {
@@ -16,4 +16,14 @@ test('टेस्ट मोड आणि रिफ्रेश मोजले 
 test('चूक झाली तर आकडा दिसत नाही', async () => {
   for (const get of [async () => { throw new Error(); }, async () => ({ ok: false }), async () => ({ ok: true, json: async () => ({ message: 'x' }) })]) assert.equal(await visits({ ...env, store: mem(), get }), 0);
   assert.equal(await visits({ base: '', anon: '' }), 0);
+});
+test('तयार झालेल्या तक्रारी: फक्त आकडा जातो, मजकूर नाही', async () => {
+  const sent = [], get = async (u, o) => { sent.push([u, o.body]); return { ok: true, json: async () => 9 }; };
+  assert.equal(await complaints(false, { ...env, get }), 9); assert.equal(await complaints(true, { ...env, get }), 9);
+  assert.deepEqual(sent, [['https://db/rest/v1/rpc/count_complaint', '{"p_add":false}'], ['https://db/rest/v1/rpc/count_complaint', '{"p_add":true}']]);
+});
+test('नाव किंवा शब्द बदलले तरी तक्रार तीच, ठिकाण बदललं की वेगळी', () => {
+  const f = { topic: 'road', issue: 'खड्डा', region: 'पुणे', place: 'कोथरूड', name: 'अ', v: 1 };
+  assert.equal(caseKey('civic', f), caseKey('civic', { ...f, name: 'ब', v: 2, place: 'कोथरूड ' }));
+  assert.notEqual(caseKey('civic', f), caseKey('civic', { ...f, place: 'वारजे' }));
 });

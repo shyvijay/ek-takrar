@@ -3,12 +3,13 @@ import { sharePhoto, toFile } from '../lib/photo.js';
 import { X_MAX, size, xUrl } from '../lib/post.js';
 
 /** X वरची जाहीर पोस्ट. मजकूर इथे बदलता येतो; पोस्ट वापरकर्ता स्वतः करतो. */
-export default function Post({ auto, tagged, pic, ios, canShare, onSave }) {
+export default function Post({ auto, tagged, pic, ios, canShare, onSave, onPost }) {
   const [text, setText] = useState(auto), [msg, setMsg] = useState('');
   const n = size(text), bad = !text.trim() || n > X_MAX, viaShare = !!pic && canShare, out = { target: '_blank', rel: 'noopener noreferrer' };
   const copy = () => navigator.clipboard.writeText(text).then(() => setMsg('मजकूर कॉपी झाला.'), () => setMsg('कॉपी झालं नाही. मजकूर निवडून कॉपी करा.'));
   async function share() {
     const done = await sharePhoto(toFile(pic), { copy: text, text });
+    if (done === 'ok') onPost();
     if (done !== 'cancel') setMsg(done === 'ok' ? 'X मध्ये मजकूर आला नसेल तर पेस्ट करा, तो कॉपी झालेला आहे.' : 'शेअर झालं नाही. फोटो जतन करून ‘X वर उघडा’ दाबा.');
   }
   return <>
@@ -18,6 +19,6 @@ export default function Post({ auto, tagged, pic, ios, canShare, onSave }) {
     <p><b>ही पोस्ट सर्वांना दिसेल.</b> माहिती खरी आहे याची खात्री करा. अधिकृत नोंद आणि पाठपुराव्यासाठी ईमेलही पाठवा; पोस्टची नोंद ‘माझ्या तक्रारी’ मध्ये होत नाही.</p>
     {msg && <p role="status">{msg}</p>}
     <div className="acts stick">{viaShare && <button className="btn" id="share-x" disabled={bad} onClick={share}>फोटोसह शेअर करा</button>}
-      {bad ? !viaShare && <button className="btn" disabled>X वर उघडा</button> : <a className={viaShare ? 'link' : 'btn'} id="post-x" href={xUrl(text)} {...out}>X वर उघडा</a>}
+      {bad ? !viaShare && <button className="btn" disabled>X वर उघडा</button> : <a className={viaShare ? 'link' : 'btn'} id="post-x" href={xUrl(text)} onClick={onPost} {...out}>X वर उघडा</a>}
       <button className="link" onClick={copy}>कॉपी करा</button></div></>;
 }

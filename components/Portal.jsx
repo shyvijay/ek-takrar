@@ -23,7 +23,7 @@ import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
 import { COLLECTORS, CHECKED } from '../lib/directory.js';
-import { visits } from '../lib/visit.js';
+import { caseKey, complaints, visits } from '../lib/visit.js';
 import { ATTACHED, REMIND_DAYS, TYPES, area, calendarUrl, describe, emptyForm, fmt, gmailAppUrl, gmailUrl, isEmail, isRef, letter, localDate, mailtoUrl, mapUrl, meta, pickBody, pickOffice, portalFor, relocate, reminder, route, setStation, usesBody, usesWard, validate, validateMail, validateName } from '../lib/complaint.js';
 
 const DRAFT = 'ek-takrar-draft', TEST = 'ek-takrar-test', PENDING = 'ek-takrar-pending', REGION = 'ek-takrar-region', LOCAL = 'ek-takrar-cases', PHOTOS = 'ek-takrar-photos';
@@ -86,12 +86,15 @@ export default function Portal() {
   const [error, setError] = useState(''), [marked, setMarked] = useState(false); // marked: चूक रकान्यापाशीच दाखवली
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [seen, setSeen] = useState(0); // एकूण भेटी
+  const [seen, setSeen] = useState(0), [made, setMade] = useState(0), counted = useRef(''); // एकूण भेटी, तयार झालेल्या तक्रारी, शेवटची मोजलेली
   const [test, setTest] = useState(false); // ?test=1: मेल फक्त स्वतःला, या टॅबपुरतं
   const [pending, setPending] = useState([]); // मेल उघडला, पण पाठवल्याची खात्री बाकी (या ब्राउझरपुरतं)
   const head = useRef(null), moved = useRef(false), saving = useRef(null);
   const [pops, setPops] = useState(0), guard = useRef(false), skip = useRef(false), nav = useRef({});
   const f = s.form, type = s.type;
+  const showMade = (n) => setMade((o) => Math.max(o, n));
+  /** मेल किंवा X उघडताच तक्रार एकदाच मोजतो; चाचणी मोजत नाही */
+  function tally() { const k = caseKey(type, f); if (test || counted.current === k) return; counted.current = k; complaints(true).then(showMade); }
   const up = (p) => { unmark(); setError(''); setNote(''); setS((o) => ({ ...o, ...p })); };
   const go = (step, p) => { moved.current = true; up({ ...p, step }); };
   // चूक त्या रकान्यापाशीच दिसते; फोनवर तळाशी आलेला संदेश नजरेत येत नाही
@@ -106,7 +109,7 @@ export default function Portal() {
 
   useEffect(() => { // लॉगिनसाठी Google कडे जाऊन परत आल्यावर मसुदा पुन्हा भरतो
     try { const d = JSON.parse(sessionStorage.getItem(DRAFT)); if (d) { setS({ ...d.s, form: { ...emptyForm(), ...d.s.form } }); setTab(d.tab); sessionStorage.removeItem(DRAFT); } } catch {}
-    const t = testMode(location.search, TEST); setTest(t); visits({ test: t }).then(setSeen); setPending(read(PENDING, []));
+    const t = testMode(location.search, TEST); setTest(t); visits({ test: t }).then(setSeen); complaints().then(showMade); setPending(read(PENDING, []));
     if (location.hash === '#mine') setTab('mine'); // Home Screen आयकॉनचा शॉर्टकट
     setPhotos(read(PHOTOS, {})); setLocals(goodCases(read(LOCAL, [])));
     let share = false; try { share = navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch {}
@@ -199,7 +202,7 @@ export default function Portal() {
   }
   /** पत्ता किंवा मजकूर चुकीचा असेल तर रकान्यापाशी सांगतो */
   const badMail = () => { if (isEmail(to)) { const x = validateMail({ subject, body }); if (x) fail(x[1], x[0]); return !!x; } fail(live ? 'विभागाचा योग्य ईमेल टाका.' : 'चाचणीसाठी तुमचा स्वतःचा ईमेल इथे टाका.', toId); return true; };
-  function openMail(e) { if (badMail()) { e?.preventDefault(); return false; } up({ opened: true }); save(); return true; }
+  function openMail(e) { if (badMail()) { e?.preventDefault(); return false; } up({ opened: true }); tally(); save(); return true; }
   function savePic() { // फक्त Android आणि कॉम्प्युटर. iPhone वर हा मार्ग भरवशाचा नाही.
     const file = toFile(pic), a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     setNote(dev.inApp ? 'फोटो जतन झाला नसेल तर त्यावर बोट दाबून ठेवा.' : social ? 'फोटो जतन झाला. आता तो पोस्टमध्ये जोडा.' : 'फोटो जतन झाला. आता मेल उघडा आणि फोटो जोडा.');
@@ -209,12 +212,12 @@ export default function Portal() {
     if (badMail()) return;
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.current ?? toPng(pic) })]); }
     catch { return setNote('फोटो कॉपी झाला नाही. ‘शेअर करा’ वापरून बघा.'); }
-    up({ opened: true }); save(); location.href = mailtoUrl(mail);
+    up({ opened: true }); tally(); save(); location.href = mailtoUrl(mail);
   }
   async function shareMail() {
     if (badMail()) return;
     const done = await sharePhoto(toFile(pic), { copy: [to, mail.cc].filter(Boolean).join(', '), title: mail.subject, text: body });
-    if (done === 'ok') { up({ opened: true }); save(); } else if (done === 'fail') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.');
+    if (done === 'ok') { up({ opened: true }); tally(); save(); } else if (done === 'fail') setNote('शेअर झालं नाही. दुसरा मार्ग वापरून बघा.');
   }
   async function markSent() { setBusy(true); const id = await save(); setBusy(false); if (id) { settled([id]); go(4, { id }); } }
   async function notSent() { setBusy(true); const id = saving.current ? await saving.current : s.id; if (!id || await remove([id])) { up({ opened: false, id: null }); setNote('नोंद काढली. मजकूर बदलून पुन्हा पाठवू शकता.'); } setBusy(false); }
@@ -300,7 +303,7 @@ export default function Portal() {
       {err}<div className="acts stick"><button className="btn">पुढे</button></div></form></>,
     () => <>{h2(social ? 'पोस्ट तयार आहे' : 'मेल तयार आहे')}<div className="form flow">
       {!s.opened && <div className="field" role="group" aria-label="तक्रार कुठे करायची?"><b>तक्रार कुठे करायची?</b><div className="chips">{VIA.map(([k, t]) => <button type="button" key={k} aria-pressed={(s.via === 'x') === (k === 'x')} onClick={() => up({ via: k })}>{t}</button>)}</div></div>}
-      {social ? <>{goes(live ? 'तक्रार या विभागाची' : 'चाचणी नसताना या विभागाला टॅग होईल', tags && <p className="to">{live && 'टॅग: '}{tags}</p>)}<Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} canShare={dev.share && dev.phone} onSave={savePic} /></> : <>
+      {social ? <>{goes(live ? 'तक्रार या विभागाची' : 'चाचणी नसताना या विभागाला टॅग होईल', tags && <p className="to">{live && 'टॅग: '}{tags}</p>)}<Post key={post} auto={post} tagged={/(^|\s)@\w/.test(post)} pic={pic} ios={dev.ios} canShare={dev.share && dev.phone} onSave={savePic} onPost={tally} /></> : <>
       {goes(live ? 'हा मेल इथे जाईल' : 'चाचणी नसताना मेल इथे जाईल', r.to ? <><p className="to">{r.to}{r.cc && `, ${r.cc}`}</p>{r.source && <p className="soft">{r.ccSourceOnly ? 'जिल्हाधिकाऱ्यांच्या ईमेलचा स्रोत' : 'स्रोत'}: <a href={r.source.url} {...out}>{r.source.name}</a>, {fmt(localDate(r.source.checked ?? CHECKED))}</p>}</> : <p className="soft">अधिकृत स्रोतात ईमेल सापडला नाही.{type === 'bank' && ' बँकेच्या संकेतस्थळावर तक्रार निवारण (Nodal Officer) पानावर तो मिळतो.'}{r.find && <> <a href={r.find} {...out}>अधिकृत तक्रार पान</a> उघडून थेटही नोंदवू शकता.</>}</p>)}
       {!s.opened && (!live ? <label>चाचणी: मेल या ईमेलवर जाईल<input id="testTo" type="email" autoComplete="email" value={s.testTo} onChange={(e) => up({ testTo: e.target.value })} /></label> : !r.to && <label>विभागाचा ईमेल<input id="manualTo" type="email" value={s.manualTo} onChange={(e) => up({ manualTo: e.target.value })} /></label>)}
       {pic && <figure><img className="shot" src={pic} alt="माहिती छापलेला फोटो" />{f.link && <figcaption className="soft">फोटोची लिंक मेलमध्ये आहे. ९० दिवसांनी फोटो आपोआप काढला जातो.</figcaption>}</figure>}
@@ -367,7 +370,7 @@ export default function Portal() {
       <p className="soft" role="status">{tab === 'new' && s.step === 3 && !social && (s.opened || attach) ? '' : note}</p>
     </main>}
     {cam && <Camera title={info.title} where={info.where} onShot={setPhoto} onClose={() => setCam(false)} />}
-    <footer className={tabs ? `${wide} tabbed` : wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी. सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a>{seen > 0 && <span className="seen">एकूण भेटी: <b>{seen.toLocaleString('mr-IN-u-nu-deva')}</b></span>}</footer>
+    <footer className={tabs ? `${wide} tabbed` : wide}>हे सरकारी पोर्टल नाही. महाराष्ट्रासाठी. सर्वसाधारण माहिती, कायदेशीर सल्ला नाही. <a href="/gopniyata">गोपनीयता</a>{[['तयार झालेल्या तक्रारी', made], ['एकूण भेटी', seen]].map(([t, n]) => n > 0 && <span className="seen" key={t}>{t}: <b>{n.toLocaleString('mr-IN-u-nu-deva')}</b></span>)}</footer>
     {tabs && <nav className="tabs" aria-label="मुख्य">{[['new', 'नवी तक्रार', PLUS], ['mine', 'माझ्या तक्रारी', LIST]].map(([k, t, i]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); show(k); }}>{i}{t}</a>)}</nav>}
   </>;
 }
