@@ -18,6 +18,7 @@ import { DISTRICT_LIST, WARD_LIST, cityList, firstFew, orgList } from '../lib/fi
 import { fullName, searchStations, stationsNamed } from '../lib/stations.js';
 import Post from './Post.jsx';
 import { postText } from '../lib/post.js';
+import { goodCases, readJson as read, testMode } from '../lib/store.js';
 import { SUPPLIERS, TOPICS, busesIn, suppliersIn } from '../lib/topics.js';
 import { MUMBAI, REGIONS, VILLAGE, isTown, searchOffices } from '../lib/state.js';
 import { db, hasDb, mayBeSignedIn } from '../lib/supabase.js';
@@ -103,14 +104,9 @@ export default function Portal() {
 
   useEffect(() => { // लॉगिनसाठी Google कडे जाऊन परत आल्यावर मसुदा पुन्हा भरतो
     try { const d = JSON.parse(sessionStorage.getItem(DRAFT)); if (d) { setS({ ...d.s, form: { ...emptyForm(), ...d.s.form } }); setTab(d.tab); sessionStorage.removeItem(DRAFT); } } catch {}
-    try {
-      const q = new URLSearchParams(location.search).get('test');
-      if (q === '1') sessionStorage.setItem(TEST, '1'); else if (q === '0') sessionStorage.removeItem(TEST);
-      setTest(sessionStorage.getItem(TEST) === '1'); setPending(JSON.parse(localStorage.getItem(PENDING)) ?? []);
-    } catch {}
+    setTest(testMode(location.search, TEST)); setPending(read(PENDING, []));
     if (location.hash === '#mine') setTab('mine'); // Home Screen आयकॉनचा शॉर्टकट
-    try { setPhotos(JSON.parse(localStorage.getItem(PHOTOS)) ?? {}); } catch {}
-    try { setLocals(JSON.parse(localStorage.getItem(LOCAL)) ?? []); } catch {}
+    setPhotos(read(PHOTOS, {})); setLocals(goodCases(read(LOCAL, [])));
     let share = false; try { share = navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch {}
     setDev({ ...device(navigator.userAgent, navigator.maxTouchPoints), share });
     if (!hasDb || !mayBeSignedIn()) return setReady(true);
